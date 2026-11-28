@@ -94,3 +94,32 @@ From AuralWeaveAPO repo:
    limited privileges, plugin state and editor synchronization.
 5. Finish production-quality installer, rollback and proper x64 portable
    program package; do not change original AuralWeave.
+
+## New Windows EXE installer, Repair and Uninstaller (2026-11-28)
+
+- Inno Setup v6.7.1 installed as build dependency, compiler at
+  C:\Program Files (x86)\Inno Setup 6\ISCC.exe.
+- Official branded wizard source: installer/AuralWeaveAPO.iss, original
+  AuralWeave icon and generated large/small Wizard artwork.
+- Build using scripts/build-installer.ps1. Setup EXE output:
+  dist/AuralWeaveAPO-Setup-x64.exe, self-contained .NET 8 Windows x64.
+- Version 0.2.0, Inno fixed AppId. Windows Add/Remove Programs registration
+  includes ModifyPath invoking the cached graphical installer /REPAIR=1.
+- Start Menu includes launch, Repair, Uninstall. Optional desktop shortcut.
+- Legacy program was stopped and removed using its OWN ownership-aware
+  uninstall script after backing up settings and exporting endpoint registry.
+- Inno Setup installed successfully on test Windows 10 Pro, preserving
+  existing appearance.json and separate COM-only APO DLL.
+- Real repair performed via cached Maintenance setup: removed one
+  setup-owned document, then repaired it, confirmed hashes of user settings
+  and the experimental COM DLL did not change.
+- Real uninstaller test: successfully removed app files, maintenance
+  installer, and Windows uninstall registry; retained user settings and
+  independent COM DLL.
+- Reinstalled from setup EXE, verified Repair and Uninstaller present.
+- Installer GUI opened and brand logo visible; cancelled without
+  uninstalling the installed app.
+- The installer is currently UNSIGNED (Authenticode NotSigned), does NOT
+  install signed audio-driver INF and does not activate audiodg.exe APO.
+- Use docs/INSTALLER.md for operation and future updates; do not use legacy
+  scripts/install-settings-ui.ps1 over a managed Inno Setup installation.

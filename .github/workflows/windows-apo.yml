@@ -13,6 +13,9 @@ on:
       - 'scripts/build-vst-host.ps1'
       - 'scripts/test-apo-schema-v2.ps1'
       - 'scripts/package-desktop.ps1'
+      - 'scripts/build-installer.ps1'
+      - 'scripts/create-installer-art.ps1'
+      - 'installer/**'
       - 'README.md'
       - 'scripts/manage-apo.ps1'
       - 'scripts/test-linein.ps1'
@@ -31,6 +34,8 @@ on:
       - 'docs/FILTER_PARITY_AND_DEPLOYMENT.md'
       - 'docs/VST_HOST.md'
       - 'docs/IMPLEMENTATION_HANDOFF.md'
+      - 'docs/INSTALLER.md'
+      - 'docs/RELEASE_NOTES_0.2.0.md'
       - '.github/workflows/windows-apo.yml'
   workflow_dispatch:
 
@@ -84,8 +89,8 @@ jobs:
             if ($errors.Count -ne 0) { throw "Syntax error in $file" }
           }
 
-      - name: Publish independent AuralWeave-style WPF desktop
-        run: ./scripts/build-apo-ui.ps1 -SkipSelfTest
+      - name: Publish self-contained AuralWeave-style WPF desktop
+        run: ./scripts/build-apo-ui.ps1 -SelfContained -SkipSelfTest
 
       - name: Package Windows x64 desktop (unsigned APO, not an installed driver)
         run: ./scripts/package-desktop.ps1
@@ -95,6 +100,20 @@ jobs:
         with:
           name: AuralWeaveAPO-Windows-x64
           path: dist/AuralWeaveAPO-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Install Inno Setup graphical installer compiler
+        run: choco install innosetup --yes --no-progress
+
+      - name: Create branded EXE installer with repair and uninstall
+        run: ./scripts/build-installer.ps1 -SkipPublish
+
+      - name: Upload Windows graphical EXE installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuralWeaveAPO-Setup-Windows-x64
+          path: dist/AuralWeaveAPO-Setup-x64.exe
           if-no-files-found: error
           retention-days: 14
 

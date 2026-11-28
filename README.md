@@ -4,6 +4,34 @@
 
 This independent, installed-Windows-audio project was copied from [AuralWeave](https://github.com/funggier/AuralWeave). The original AuralWeave repository remains unchanged.
 
+## Windows x64 graphical installer (v0.2.0)
+
+**AuralWeaveAPO-Setup-x64.exe** is a branded Inno Setup wizard using the
+original AuralWeave logo and icon. It packages the self-contained Windows
+x64 WPF app, with Start Menu shortcuts and an optional Desktop shortcut.
+It installs into Program Files by default; no separate .NET installation is
+required.
+
+- **Install / upgrade:** run the setup EXE and follow the Windows wizard.
+- **Repair:** Start Menu -> AuralWeaveAPO -> Repair AuralWeaveAPO, or
+  Programs and Features -> AuralWeaveAPO -> Change/Modify. The
+  installer EXE stored under Maintenance reinstalls missing or damaged
+  program files without erasing user presets or per-endpoint Filters.
+- **Uninstall:** Windows Apps / Programs and Features -> AuralWeaveAPO ->
+  Uninstall, or the Start Menu's Uninstall AuralWeaveAPO shortcut.
+  Native developer COM-only registration is deliberately a separate
+  component, NOT a Windows audio-driver installation, and is preserved.
+- **Build:** run scripts/build-installer.ps1 with Inno Setup 6.7+ and
+  .NET 8 SDK.
+
+The Windows 10 installation was tested end-to-end with silent install, repair
+after deliberately deleting an owned document, uninstall, and reinstall,
+verifying that user settings and the separate APO COM DLL remained unchanged.
+The installer EXE currently has **no publisher signature**, and does not
+attach an APO to Realtek or claim Windows Audio Engine activation.
+
+See [Installer, Repair, Uninstaller documentation](docs/INSTALLER.md).
+
 ## Signal paths
 
 - **Capture:** Line In / Microphone -> Windows Capture APO -> Discord, OBS or any compatible application selecting the **same original input device**.
@@ -29,7 +57,7 @@ Not implemented/verified yet:
 - Capture/render end-to-end signal tests and latency/dropout validation.
 - Safe interoperability with all OEM endpoint enhancements.
 - The native APO now supports up to 64 ordered, independently enabled instances (including duplicate Gain/Gate/EQ/Compressor/Limiter and RNNoise Standard copied from AuralWeave). RNNoise uses the original Xiph v0.1.1 code and adds approximately 10 ms per instance on mono/stereo streams. A separate VST2/VST3 probe executable has been built, but real-time VST host IPC and signed audio-driver association are NOT completed.
-- A production installer and automated updates.
+- A signed audio-driver package and automatic updates (the self-contained branded EXE application installer is implemented).
 
 Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
 
@@ -49,12 +77,12 @@ and Sound Output routing cards are removed. The main screen is now:
    **← Back to Audio Endpoint APO** button. Back automatically saves the
    edited device's independent Filter Chain.
 
-Native APO supports one each of Gain, Noise Gate, EQ 3/5/7, Compressor and
-Limiter and original RNNoise Standard, including 64 repeatable/reordered stages per endpoint.
+Native APO supports up to 64 repeatable ordered stages: Gain, Noise Gate, EQ 3/5/7,
+Compressor, Limiter and original RNNoise Standard, with independent parameters per stage and endpoint.
 VST2/VST3 still require an isolated plugin host IPC; the original AuralWeave router
 is unchanged. Unsupported preset filters are rejected.
 
-Launch from Start Menu: **AuralWeaveAPO Settings**, or:
+Launch the new installation from Start Menu: **AuralWeaveAPO**, or:
 
     .\AuralWeaveAPO-Settings.cmd
 
@@ -66,10 +94,10 @@ Build a relocatable WPF application (requires .NET 8 SDK):
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo-ui.ps1
 
-Install/uninstall the desktop UI (Administrator):
-
-    .\scripts\install-settings-ui.ps1 -Action Install -Confirm
-    .\scripts\install-settings-ui.ps1 -Action Uninstall -Confirm
+Recommended installed application: use **AuralWeaveAPO-Setup-x64.exe** for
+install, upgrade, Repair and Uninstall. The older
+scripts/install-settings-ui.ps1 is a legacy developer-only installer and
+should not be used on top of an Inno Setup-managed installation.
 
 **Important:** Add/Enable are saved preferences only until a supported, signed
 driver extension and APO component attach to the endpoint. The program does
