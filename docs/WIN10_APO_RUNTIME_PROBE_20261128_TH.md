@@ -135,6 +135,33 @@ cursor และ blocker สำหรับการวางแผนติด�
 **ไม่มีคำสั่ง live bind Realtek ในสองสคริปต์นี้**; ต้องพิสูจน์ automatic
 physical rollback และการกู้เสียงก่อนมีการติดตั้งจริง.
 
+### ROOT-only Extension scaffold — offline เท่านั้น
+
+เพิ่ม `drivers/win10/AuralWeaveAPORootExtensionLab.inf` ที่จำกัด Hardware ID
+เฉพาะ `ROOT\AURALWEAVEAPO_PNP_LAB_20261128` โดยไม่มี HDAUDIO / SWC
+หรือการผูก KS/FX จริง ใช้เป็นต้นแบบสำหรับทดสอบ PnP Extension ownership/
+rollback กับอุปกรณ์ ROOT ทดลอง ไม่ให้จับคู่กับ Realtek จริง.
+`scripts/build-root-extension-lab.ps1 -AsJson` ผ่าน
+`InfVerif /w /u /h`, `Inf2Cat /os:10_VB_X64` และ Catalog test-sign
+`Authenticode=Valid`.
+
+ทดสอบ **PnP bind/unbind บน ROOT จริง** โดยใช้
+`scripts/test-root-extension-uninstall.ps1 -Action Run -AsJson -Confirm:$false`:
+Windows รายงานติดตั้ง Extension `oem102.inf` กับ
+`ROOT\AUDIOPROCESSINGOBJECT\0000` สำเร็จ จากนั้น script ใช้
+`pnputil /delete-driver oem102.inf /uninstall` **ไม่ใช้ /force**,
+ถอน devnode ROOT และลบ journal ownership เรียบร้อย.
+ผล `ExtensionWasBoundToSyntheticRoot=true`,
+`SafeExtensionUninstallAndRootRollback=true`,
+`RealtekUntouched=true`, `AudioDgPidsAfter=[3792]`,
+`PhysicalRealtekExtensionRollbackProven=false`.
+หลักฐาน local:
+`build/driver/root-extension-uninstall-lab/transaction.log`,
+`test-result.json`, `completed.json`.
+**ห้ามนำผล ROOT ไปสรุปว่าทดลองถอน Realtek ได้แล้ว**;
+ยังไม่มีผลต่อ Realtek หรือระบบเสียง. ต้องทดสอบ rollback ของ Extension
+บน physical Realtek พร้อมตรวจเสียงจริง ก่อนขยายการติดตั้ง.
+
 อ้างอิง:
 - https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/deploying-audio-processing-objects
 - https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/implementing-audio-processing-objects

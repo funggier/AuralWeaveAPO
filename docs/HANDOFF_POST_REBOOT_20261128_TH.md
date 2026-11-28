@@ -42,6 +42,15 @@
   `AudiodgActualAPOProcessObserved=false`. รายงาน local ใน
   `build/driver/realtek-apo-process-baseline.json` และ
   `build/driver/realtek-activation-readonly-plan.json`.
+- ROOT-only Extension PnP bind/unbind proof (ไม่ใช่ Realtek):
+  `drivers/win10/AuralWeaveAPORootExtensionLab.inf` จับคู่เฉพาะ
+  `ROOT\AURALWEAVEAPO_PNP_LAB_20261128` ได้ test-signed Catalog valid,
+  InfVerif /w/u/h ผ่าน. `test-root-extension-uninstall.ps1 -Action Run`
+  bind extension ใน Windows เป็น `oem102.inf` บน synthetic ROOT แล้ว
+  ถอน `/uninstall` และลบ ROOT/journal สำเร็จ; OEM EFX เดิมครบ.
+  **`PhysicalRealtekExtensionRollbackProven=false`**. ไม่ใช้คำสั่งนี้
+  บน Realtek physical endpoint; ดู log ใน
+  `build/driver/root-extension-uninstall-lab/`.
 
 ---
 

@@ -1,0 +1,33 @@
+; AuralWeaveAPO synthetic ROOT-only Extension INF for Windows 10 PnP rollback testing.
+; DOES NOT MATCH ANY PHYSICAL REALTEK / HDAUDIO / USB / MEDIA DEVICE.
+; This is NOT an audio driver. It modifies only one deliberately-created
+; ROOT\AURALWEAVEAPO_PNP_LAB_20261128 PnP node for testing extension
+; installation/removal semantics. Never ship as a product component.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+Provider    = %Provider%
+ExtensionId = {9188A2CB-9B30-4BD7-9BAE-F1F7C04A7394}
+DriverVer   = 11/28/2026,0.4.0.0
+CatalogFile = AuralWeaveAPORootExtensionLab.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...19045
+
+[Models.NTamd64.10.0...19045]
+%DeviceDesc%=LabRoot_Install,ROOT\AURALWEAVEAPO_PNP_LAB_20261128
+
+[LabRoot_Install.NT]
+
+[LabRoot_Install.NT.HW]
+AddReg=LabRoot_Marker
+
+[LabRoot_Marker]
+; Private marker used ONLY to observe Windows PnP extension rollback behavior.
+HKR,"AuralWeaveAPO\RootExtensionLab",ProbeValue,0x00010001,1
+
+[Strings]
+Provider="AuralWeave"
+DeviceDesc="AuralWeaveAPO synthetic ROOT-only extension rollback lab"
