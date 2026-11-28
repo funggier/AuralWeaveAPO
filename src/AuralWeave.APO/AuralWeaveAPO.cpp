@@ -19,12 +19,12 @@ constexpr CLSID kRender = {0x4d805e1c,0x63a6,0x4e5c,{0xa7,0x36,0xfa,0xb6,0x6f,0x
 const APO_REG_PROPERTIES kCaptureProperties = {
     kCapture, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
     L"AuralWeaveAPO Capture", L"AuralWeave MIT",
-    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioSystemEffects)}
+    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioProcessingObject)}
 };
 const APO_REG_PROPERTIES kRenderProperties = {
     kRender, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
     L"AuralWeaveAPO Render", L"AuralWeave MIT",
-    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioSystemEffects)}
+    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioProcessingObject)}
 };
 std::atomic<ULONG> gInstances{0};
 std::atomic<ULONG> gServerLocks{0};

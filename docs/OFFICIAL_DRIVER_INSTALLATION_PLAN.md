@@ -1,0 +1,45 @@
+# Official Windows APO installation plan
+
+Status: DESIGN / BLOCKED FOR PRODUCTION. This is NOT currently an installable driver. Do not disable Protected Audio, Secure Boot, or driver-signature enforcement.
+
+## Why registering the DLL is insufficient
+
+Microsoft's componentized APO architecture needs (1) an extension INF associated with the hardware audio driver and creating a PnP child component, and (2) an APO component INF installing the DLL and COM/AudioEngine metadata for that component. On Windows 10 the APO INF setup class must be SoftwareComponent (ClassGuid {5c4c3332-344d-483c-8739-259e934c9cc8}); on Windows 11 it must be AudioProcessingObject (ClassGuid {5989fce8-9cd0-467d-8a6a-5419e31529d4}). Windows shipping labels need separate OS targeting.
+
+The Microsoft SysVAD sample has two useful references named ComponentizedAudioSampleExtension.inx and ComponentizedApoSample.inx. These examples CANNOT be copied directly onto arbitrary Realtek hardware because the topology, effect association and device identifiers differ.
+
+## Work required
+
+1. Validate the native COM interfaces. The APO_REG_PROPERTIES interface list MUST include IAudioProcessingObject (rather than IAudioSystemEffects), although QueryInterface must also support IAudioSystemEffects. Test both Capture and Render classes, and ensure no manifest / other restricted APIs are embedded.
+2. Identify the physical audio driver and interface association. The selected Realtek Line In uses a hardware-specific HDAUDIO parent. Do not target all generic HDAUDIO endpoints.
+3. Preserve the OEM effect chain. Realtek Line In already declares PKEY_CompositeFX_EndpointEffectClsid (index 15) with RtkRecEFX from Realtek's signed DriverStore package. Legacy index 7 must not be written on top, and editing the composite MULTI_SZ in the endpoint registry is not an officially supported deployment method.
+4. Implement Windows 10 and Windows 11 component INF variants with correct class GUID, DriverStore copy, COM registrations in HKR Classes, audio-engine APO registrations, signed catalog, and matching device-specific extension INF.
+5. Verify that the extension INF creates a PnP child associated with the correct audio topology and preserves all vendor mode and stream effects.
+6. Obtain signing / packaging approval through the relevant Microsoft Hardware Developer Program process. A local unsigned build is not sufficient for Windows protected audio.
+7. Build an installer with UAC, effect audit, backups, rollback and uninstaller. Do not silently interrupt active audio clients or restart Windows Audio.
+8. Validate actual audiodg activation, successful LockForProcess, nonzero input and DSP output, latency/dropouts and coexistence with the original Line In name in Discord/OBS.
+
+## Actual PC results, 28 November 2026
+
+- Windows 10 Pro 22H2 build 19045.
+- Realtek Line In: driver 6.0.9879.1, oem42.inf; driver signed by Microsoft Windows Hardware Compatibility Publisher.
+- Existing endpoint effect: Realtek RtkRecEFX from Realtek's package, preserved.
+- AuralWeaveAPO.dll is currently unsigned; local connector shell is not elevated.
+- A real shared WASAPI capture attempt from Line In returned 0x8889000A (AUDCLNT_E_DEVICE_IN_USE). No other application was closed.
+- Alternative VB-Audio CABLE Output captured 192000 Hz stereo for two seconds and processed 197 packets (378240 frames) through AuralWeaveAPO COM in an external diagnostic process. All data was zero amplitude. This verifies the data path but does NOT prove audible filtering or in-engine installation.
+- No real Windows audio endpoint, vendor driver, registry effects, services, or protection settings were modified.
+
+## Available tests
+
+- scripts/build-apo.ps1: compiles DLL and runs COM/DSP tests.
+- scripts/test-linein.ps1 -PreflightOnly: device-specific read-only audit.
+- scripts/test-linein.ps1: optional two-second live capture and APO COM processing with zero audio recording, saving, or playback.
+- Test-LineIn.cmd: double-clickable diagnostic entrypoint.
+- scripts/package-diagnostics.ps1: developer ZIP, explicitly NOT a driver installer.
+
+## References
+
+https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/implementing-audio-processing-objects
+https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/deploying-audio-processing-objects
+https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/pkey-compositefx-endpointeffectclsid
+https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad

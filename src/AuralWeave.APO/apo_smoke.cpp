@@ -34,7 +34,7 @@ int main() {
         fx->Release();
         APO_REG_PROPERTIES* props=nullptr;
         hr=apo->GetRegistrationProperties(&props);
-        if(FAILED(hr)||!props||props->clsid!=clsid){std::puts("FAIL: registration properties");return 6;}
+        if(FAILED(hr)||!props||props->clsid!=clsid||props->u32NumAPOInterfaces!=1||props->iidAPOInterfaceList[0]!=__uuidof(IAudioProcessingObject)){std::puts("FAIL: APO interface registration properties");return 6;}
         CoTaskMemFree(props);
         APOInitBaseStruct init{sizeof(APOInitBaseStruct),clsid};
         hr=apo->Initialize(sizeof(init),reinterpret_cast<BYTE*>(&init));

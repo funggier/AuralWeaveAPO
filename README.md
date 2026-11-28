@@ -37,7 +37,7 @@ On Windows x64, with Visual Studio C++ tools and Windows SDK:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo.ps1
 
-Result: build\apo\AuralWeaveAPO.dll, build\apo\AuralWeaveAPOSmoke.exe and build\apo\AuralWeaveAPODspTests.exe.
+Result: build\apo\AuralWeaveAPO.dll, build\apo\AuralWeaveAPOSmoke.exe, build\apo\AuralWeaveAPODspTests.exe and build\apo\AuralWeaveAPOLiveProbe.exe.
 
 Read-only endpoint discovery:
 
@@ -61,11 +61,31 @@ Configure capture filters (requires elevated PowerShell; no registry changes wit
 
 An **experimental, unsupported registry-based deployment** option exists in scripts/manage-apo.ps1, but must only be used on a backed-up test machine with explicit parameters and administrative confirmation. Please read [APO Deployment and Safety](docs/APO_DEPLOYMENT.md) first. It is *not* a substitute for the proper signed INF deployment path.
 
+## Real input diagnostics (no driver installation)
+
+Double-click **Test-LineIn.cmd** to inspect the detected Line In and attempt a
+**2-second** WASAPI capture that runs through the APO COM object in a separate
+probe process. The test does not store or play audio, stop other applications,
+register APOs or edit Windows device settings. If the device is in exclusive
+use, it reports **AUDCLNT_E_DEVICE_IN_USE** instead of interfering with it.
+
+Read-only inspection without opening the source:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-linein.ps1 -PreflightOnly -AsJson
+
+Build the developer diagnostic ZIP (not an installed driver):
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-diagnostics.ps1
+
+Result: dist\AuralWeaveAPO-Windows-x64-diagnostics.zip. The file is **NOT a signed INF package** and does not enable transparent audio enhancement in Discord or OBS. See [official INF installation design](docs/OFFICIAL_DRIVER_INSTALLATION_PLAN.md) for the remaining blocking work.
+
 ## Source layout
 
 - src/AuralWeave.APO: new native Windows APO DLL and COM smoke test.
 - scripts/build-apo.ps1: build/test without installing or modifying Windows.
 - scripts/manage-apo.ps1: safe device preflight, filter configuration and development-only install/uninstall.
+- scripts/test-linein.ps1 and Test-LineIn.cmd: 2-second optional read-only audio capture diagnostic (no samples saved).
+- scripts/package-diagnostics.ps1: creates a local unsigned diagnostics archive, not an installable APO.
 - docs/APO_DEPLOYMENT.md: integration architecture, safety boundaries and current release gates.
 - Remaining AuralWeave files: original native DSP, desktop UI and project documentation retained for reference and phased refactoring.
 
@@ -76,3 +96,5 @@ Existing MIT license and third-party notices/licenses are preserved.
 No special Microsoft license fee is required to write a user-mode APO; proper deployment and code-signing requirements are a separate matter.
 
 **Hardware test:** Read-only Preflight of Line In (Realtek(R) Audio) on Windows 10 found a pre-existing Composite Endpoint Effect, so the experimental direct Registry method correctly reports ineligible. This driver needs a properly supported/compatible installer path; no live device modification has been performed.
+
+**Real-device test on 28 Nov 2026:** Local Realtek Line In shared capture returned AUDCLNT_E_DEVICE_IN_USE (0x8889000A). A separate two-second capture from VB-Audio CABLE Output fed 378240 silent frames (192 kHz stereo) through the actual APO COM implementation and completed successfully, verifying data-path plumbing but not audible effects or Windows Audio Engine activation. Current shell is not elevated, and the DLL is unsigned. No Windows endpoint or vendor APO was modified.
