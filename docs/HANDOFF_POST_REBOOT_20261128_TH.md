@@ -1,5 +1,45 @@
 # AuralWeaveAPO — Handoff หลังรีสตาร์ต (28 พฤศจิกายน 2026)
 
+## UPDATE — การทดลอง Windows 10 จริงหลัง Handoff (15:27–15:33)
+
+รายละเอียดและหลักฐาน: [WIN10_DRIVER_STORE_COM_LAB_20261128_TH.md](WIN10_DRIVER_STORE_COM_LAB_20261128_TH.md)
+
+**ทำจริงแล้วและตรวจซ้ำ:** เพิ่มสคริปต์ audit Windows 10/COM ownership/WDK,
+Driver Store stage+rollback, COM-only handoff rehearsal+emergency recovery และ
+read-only 13-check regression. Windows รับ signed APO **Component INF**
+เข้า Driver Store เป็น oem97.inf โดยไม่ใช้ /install และถอน oem97.inf
+กลับได้จริง (ทดสอบครบสองรอบรวมรอบแก้ crash recovery). ไม่ลง Realtek
+SFX Candidate, ไม่ bind เสียง, ไม่แก้ oem42/oem43 และไม่เปลี่ยน OEM FX.
+
+- COM-only เดิม (unsigned DLL) มี CLSID ที่ชนกับ INF จริง; ownership
+  manifest และ hash ตรงกัน. ได้ถอนทะเบียน-ลงทะเบียนคืนจาก backup ของจริง
+  ใน managed PowerShell process, คืน DLL hash กับ manifest เดิมตรงกัน.
+  มี recovery script หลังตรวจพบ launcher timeout ระหว่างการทดลองแรก.
+- Windows 10 Component INF ยังไม่ผ่าน WDK InfVerif /w: error
+  1320,1321,2660,2661 (legacy HKCR). SFX Candidate INF ผ่าน syntax
+  แต่ไม่มี pin/mode association ที่พิสูจน์ runtime.
+- Regression ล่าสุด 13/13 PASS; Original Realtek vendor Composite EFX
+  ที่ endpoint และ topology เหมือนเดิม, RtLineInWave_C3 FX\0 ยังไม่มี,
+  Driver Store ไม่มี AuralWeave component INF ค้าง, COM-only เดิมกลับมาครบ,
+  audiodg.exe PID 3792 ยังไม่โหลด DLL และยังไม่มี APOProcess proof.
+- **MayBindRealtekDriver=false**; **LiveAudioVerified=false**.
+  ห้ามสรุปว่า Discord/OBS ผ่าน Filters จนกว่าจะติดตั้งแบบ bind/rollback
+  ที่ปลอดภัยและวัดเสียงจริงได้.
+- Scripts: scripts/audit-win10-apo-deployment.ps1,
+  scripts/component-driver-store-lab.ps1,
+  scripts/rehearse-com-only-handoff.ps1,
+  scripts/recover-com-only-handoff.ps1,
+  scripts/test-win10-deployment-gates.ps1.
+- Local evidence (ไม่ commit): build/driver/test-signed-win10/audit-after-reboot.json,
+  build/driver/local-stage-lab/, build/driver/local-com-lab/.
+- **งานถัดไป:** พิสูจน์ Win10 Component INF COM resolution กับ Driver Store,
+  KS pin association / OEM coexistence, สร้าง live bind/unbind rollback ที่
+  รับ audio interruption อย่างควบคุมได้, ต่อด้วย audiodg callback counters
+  และ OBS/Discord Gain/Bypass waveform comparison. ไม่ปิด Protected Audio.
+
+---
+
+
 **นี่คือสถานะล่าสุดหลังรีบูตที่ตรวจบนเครื่องจริง** เอกสาร IMPLEMENTATION_HANDOFF.md เดิมเก็บประวัติหลายช่วงและมีข้อมูลเก่าบางจุด เช่น การรอเปิด Test Mode และการไม่มีใบรับรอง อย่ายึดข้อความเก่าแทนผลตรวจล่าสุดในไฟล์นี้
 
 ## เป้าหมาย
