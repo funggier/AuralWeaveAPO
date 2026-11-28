@@ -9,6 +9,7 @@ on:
       - 'src/AuralWeave.Core/**'
       - 'scripts/build-apo.ps1'
       - 'scripts/build-apo-ui.ps1'
+      - 'scripts/test-tray.ps1'
       - 'scripts/package-desktop.ps1'
       - 'README.md'
       - 'scripts/manage-apo.ps1'
@@ -68,7 +69,7 @@ jobs:
 
       - name: Validate PowerShell settings and installer script syntax
         run: |
-          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1')) {
+          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1', 'scripts/test-tray.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null

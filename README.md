@@ -80,6 +80,31 @@ Advanced tab.
 See [Desktop UI, per-device Filters, tests](docs/DESKTOP_UI.md) and
 [Device toggle design](docs/DEVICE_TOGGLE.md).
 
+## Windows notification area (System Tray)
+
+AuralWeaveAPO now displays its own icon in the Windows notification area
+(the ^ hidden-icons panel near the clock) **while the desktop application is
+running**. It uses the same AuralWeave icon as the application.
+
+- **Minimize** or **X**: hides the WPF window into the tray; the desktop process
+  stays running. Window settings are saved before hiding through X.
+- **Double-click the tray icon**: opens/restores AuralWeaveAPO.
+- **Right-click the tray icon**: Open AuralWeaveAPO / Minimize to tray /
+  Exit AuralWeaveAPO. Exit saves Filters, disposes the icon, and terminates
+  only the desktop settings process.
+- Windows Explorer decides whether the icon stays in the overflow or the
+  visible corner. Users can pin it through Windows taskbar notification
+  settings. It is not configured to auto-start when Windows boots.
+
+The Windows Audio Engine APO (when eventually attached to an endpoint through
+a signed driver) is separate from this UI process. Tray presence does **not**
+mean sound effects are active, and exiting the desktop UI does not uninstall
+the APO or the audio driver.
+
+Run the on-machine minimize/restore/X/exit regression test:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\test-tray.ps1
+
 ## Build
 
 On Windows x64, with Visual Studio C++ tools and Windows SDK:

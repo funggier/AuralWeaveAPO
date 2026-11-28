@@ -37,6 +37,9 @@ public partial class MainWindow : Window
     private bool _loadingSkin = true;
     private bool _updatingFilters;
     private bool _dirty;
+    private SystemTrayIcon? _systemTrayIcon;
+    private bool _exitRequested;
+    private bool _exitSaveFailed;
 
     public MainWindow()
     {
@@ -47,9 +50,48 @@ public partial class MainWindow : Window
         SkinCombo.SelectedIndex = skin == SkinManager.GraphiteSkin ? 1 : 0;
         _loadingSkin = false;
         StateChanged += (_, _) =>
+        {
             MaximizeButton.Content = WindowState == WindowState.Maximized ? "❐" : "□";
+            if (WindowState == WindowState.Minimized && _systemTrayIcon is not null)
+                HideToTray();
+        };
         ReloadAll();
         RefreshPresets();
+    }
+
+    internal bool TrayIconVisible => _systemTrayIcon?.Visible == true;
+
+    internal void AttachTrayIcon()
+    {
+        _systemTrayIcon ??= new SystemTrayIcon(this);
+    }
+
+    internal void HideToTray()
+    {
+        if (_systemTrayIcon is not null)
+            Hide();
+    }
+
+    internal void RestoreFromTray()
+    {
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+        Show();
+        Activate();
+    }
+
+    internal void AllowWindowsSessionEnding() => _exitRequested = true;
+
+    internal void RequestExitFromTray()
+    {
+        _exitRequested = true;
+        _exitSaveFailed = false;
+        Close();
+        if (_exitSaveFailed)
+        {
+            _exitRequested = false;
+            RestoreFromTray();
+        }
     }
 
     private void TitleBarMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -567,10 +609,28 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             e.Cancel = true;
+            _exitSaveFailed = true;
             MessageBox.Show(this, "Cannot save endpoint Filter settings:\n" + ex.Message,
                 "AuralWeaveAPO", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        if (!e.Cancel && _systemTrayIcon is not null && !_exitRequested)
+        {
+            // Closing with X keeps the settings process accessible in the tray.
+            // Explicit "Exit AuralWeaveAPO" in its context menu truly exits.
+            e.Cancel = true;
+            HideToTray();
+        }
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        var hadTray = _systemTrayIcon is not null;
+        _systemTrayIcon?.Dispose();
+        _systemTrayIcon = null;
+        base.OnClosed(e);
+        if (hadTray)
+            Application.Current.Shutdown();
     }
 
     internal void NavigationSelfTest(ApoEndpointEntry first, ApoEndpointEntry second)

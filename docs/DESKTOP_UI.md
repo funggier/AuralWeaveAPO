@@ -124,3 +124,37 @@ compatibility, but the Start Menu now runs the new native-style WPF executable.
 All fake test registry keys are removed in a finally block. No live Line In
 capture, audiodg.exe injection, or signed INF installation was performed.
 COM-only DLL registration remains installed but is not associated with Line In.
+
+## Windows System Tray / notification-area support
+
+The app now creates a notification-area icon using the same native .ico
+as the main WPF window. The icon is managed by the desktop settings process,
+not by audiodg.exe or the installed APO DLL.
+
+- Minimize: hides the app to the system tray; desktop process remains alive.
+- X or Alt+F4: saves the edited endpoint's Filters and hides to the tray.
+- Double-click the tray icon: opens/restores the WPF window with the previous
+  page and per-device editor state intact.
+- Right-click: **Open AuralWeaveAPO**, **Minimize to tray**, and
+  **Exit AuralWeaveAPO**.
+- Exit: saves pending settings, disposes NotifyIcon (preventing a stale
+  Windows Explorer icon) and terminates the desktop settings process.
+- During Windows sign-out/shutdown the application does not prevent closing
+  by hiding to the tray.
+
+The icon is visible while the settings application is running, even if its
+main window is hidden. The hidden-icons overflow versus visible taskbar corner
+placement is determined by Windows taskbar settings, not the application.
+The program does not configure boot-time startup without explicit user action.
+
+These controls do NOT enable, disable, or validate actual DSP processing by
+audiodg.exe: system audio APO attachment remains pending a compatible,
+signed driver INF. The desktop process may exit without uninstalling APOs.
+
+Test on Windows 10:
+
+    .\scripts\test-tray.ps1
+
+The test starts the actual desktop executable, verifies icon registration,
+minimize-to-tray, restoration, close-to-tray and restoration again, and exits
+by the same path as the tray Exit menu. No live audio capture is performed.
