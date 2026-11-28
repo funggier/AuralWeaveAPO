@@ -110,3 +110,17 @@ Windows 10 Pro 22H2 / Realtek(R) Audio 6.0.9879.1 (oem42.inf) with HDAUDIO hardw
 ## November 28 live diagnostic and official installer research
 
 See [OFFICIAL_DRIVER_INSTALLATION_PLAN.md](OFFICIAL_DRIVER_INSTALLATION_PLAN.md). The native APO metadata now advertises IAudioProcessingObject as its registered interface, matching Microsoft SysVAD and the SDK; QueryInterface also supports IAudioSystemEffects. The COM smoke test checks this metadata. The new live probe uses Windows WASAPI capture and manually processes samples through our APO COM class **in the probe process only**; this does not activate an APO inside audiodg.exe or attach to a physical endpoint. Realtek Line In returned AUDCLNT_E_DEVICE_IN_USE while another client is using it, and no process was terminated. A VB-Audio capture endpoint instead ran 197 packets (378240 silent frames at 192 kHz stereo) successfully. This proves valid frame handling but not sound filtering. Diagnostic ZIP is unsigned, excludes a driver INF, and is not advertised as a production installer. Signed, hardware-specific extension + component INF still needed; current user shell is not elevated.
+
+## Per-device enable/disable UI (November 28, 2026)
+
+A separate installed Windows WinForms settings dialog includes the
+"Enable AuralWeaveAPO" checkbox with per-endpoint persistence. The native APO
+gets the actual MMDevice endpoint ID during APOInitSystemEffects2 initialization
+and reads its matching state from HKLM; OFF bypasses the DSP chain. Synthetic
+tests with a genuine Realtek Line In IMMDevice and injected device collection
+demonstrated OFF factor 1.0 and ON factor 2.0 with temporarily configured gain
+200%; all previous settings were restored. The Windows Sound Advanced tab was
+not modified or replaced. The system's "Enable audio enhancements" is a
+separate master option and is currently unchecked in the user's screenshot.
+The checkbox does not prove audio-engine activation: no signed driver package
+has associated the APO with the endpoint. See DEVICE_TOGGLE.md.

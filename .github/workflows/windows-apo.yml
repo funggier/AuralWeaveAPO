@@ -10,10 +10,15 @@ on:
       - 'scripts/test-linein.ps1'
       - 'scripts/package-diagnostics.ps1'
       - 'scripts/register-com-only.ps1'
+      - 'scripts/AuralWeaveAPO-Settings.ps1'
+      - 'scripts/install-settings-ui.ps1'
+      - 'scripts/test-endpoint-toggle.ps1'
+      - 'AuralWeaveAPO-Settings.cmd'
       - 'Test-LineIn.cmd'
       - 'docs/APO_DEPLOYMENT.md'
       - 'docs/OFFICIAL_DRIVER_INSTALLATION_PLAN.md'
       - 'docs/COM_REGISTRATION.md'
+      - 'docs/DEVICE_TOGGLE.md'
       - '.github/workflows/windows-apo.yml'
   workflow_dispatch:
 
@@ -53,6 +58,15 @@ jobs:
                 ./scripts/register-com-only.ps1 -Action Unregister -Confirm:$false
               }
             }
+          }
+
+      - name: Validate PowerShell settings and installer script syntax
+        run: |
+          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1')) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -ne 0) { throw "Syntax error in $file" }
           }
 
       - name: Stage diagnostics archive without device modifications

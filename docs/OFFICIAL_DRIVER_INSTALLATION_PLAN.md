@@ -43,3 +43,27 @@ https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/implementing-au
 https://learn.microsoft.com/en-us/windows-hardware/drivers/dashboard/deploying-audio-processing-objects
 https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/pkey-compositefx-endpointeffectclsid
 https://github.com/microsoft/Windows-driver-samples/tree/main/audio/sysvad
+
+## Device property checkbox / Windows UI integration
+
+On Windows 10, the user's stock Line In Properties > Advanced page is owned by
+Windows (mmsys.cpl). The APO DLL itself cannot append arbitrary checkboxes to
+this built-in Advanced tab. Windows documents the device-specific property
+PKEY_AudioEndpoint_ControlPanelPageProvider, set by the audio device driver
+INF, which identifies a custom provider for device property pages. A supported
+driver-specific implementation could show an additional AuralWeaveAPO property
+page/tab in the same sound Properties dialog, instead of modifying Advanced.
+
+The inspected Realtek Line In currently has no endpoint-level
+PKEY_AudioEndpoint_ControlPanelPageProvider value in its Properties key. That
+does NOT authorize editing it manually. The future signed extension package
+must be checked for Realtek driver interaction and other page providers before
+the system-level property page is installed.
+
+Until then, AuralWeaveAPO includes its own Windows **Device Properties**
+dialog with an "Enable AuralWeaveAPO" checkbox, per-device persistent settings
+and a Windows Sound Properties shortcut. The checkbox defaults to OFF; it is
+only a preference until the APO is attached to that endpoint. It does not
+change PKEY_AudioEndpoint_Disable_SysFx, which is Windows' independent
+"Enable audio enhancements" master toggle visible on the user's screenshot.
+See DEVICE_TOGGLE.md.

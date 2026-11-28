@@ -16,11 +16,13 @@ $dsp = Join-Path $src 'ApoDsp.cpp'
 $dspTest = Join-Path $src 'apo_dsp_test.cpp'
 $probe = Join-Path $src 'apo_live_probe.cpp'
 $registeredSmoke = Join-Path $src 'apo_registered_smoke.cpp'
+$endpointTest = Join-Path $src 'apo_endpoint_toggle_test.cpp'
 $dll = Join-Path $out 'AuralWeaveAPO.dll'
 $exe = Join-Path $out 'AuralWeaveAPOSmoke.exe'
 $dspExe = Join-Path $out 'AuralWeaveAPODspTests.exe'
 $probeExe = Join-Path $out 'AuralWeaveAPOLiveProbe.exe'
 $registeredSmokeExe = Join-Path $out 'AuralWeaveAPORegisteredSmoke.exe'
+$endpointTestExe = Join-Path $out 'AuralWeaveAPOEndpointToggleTests.exe'
 $common = '/nologo /std:c++20 /EHsc /O2 /W4 /WX /MD /DUNICODE /D_UNICODE /utf-8'
 $dllCmd = 'cl ' + $common + ' /LD "' + $cpp + '" "' + $dsp + '" /link /NOLOGO /MANIFEST:NO /OUT:"' + $dll +
   '" /EXPORT:DllGetClassObject /EXPORT:DllCanUnloadNow /EXPORT:DllRegisterServer /EXPORT:DllUnregisterServer audiobaseprocessingobject.lib audiomediatypecrt.lib audioeng.lib legacy_stdio_definitions.lib ole32.lib uuid.lib advapi32.lib'
@@ -28,11 +30,12 @@ $testCmd = 'cl ' + $common + ' "' + $smoke + '" /link /NOLOGO /OUT:"' + $exe + '
 $dspTestCmd = 'cl ' + $common + ' "' + $dspTest + '" "' + $dsp + '" /link /NOLOGO /OUT:"' + $dspExe + '"'
 $probeCmd = 'cl ' + $common + ' "' + $probe + '" /link /NOLOGO /OUT:"' + $probeExe + '" audiomediatypecrt.lib ole32.lib uuid.lib'
 $registeredSmokeCmd = 'cl ' + $common + ' "' + $registeredSmoke + '" /link /NOLOGO /OUT:"' + $registeredSmokeExe + '" audiomediatypecrt.lib ole32.lib uuid.lib'
+$endpointCmd = 'cl ' + $common + ' "' + $endpointTest + '" /link /NOLOGO /OUT:"' + $endpointTestExe + '" audiomediatypecrt.lib ole32.lib uuid.lib'
 Push-Location $out
 try {
-    & cmd.exe /d /s /c ('call "' + $vcvars + '" >nul && ' + $dllCmd + ' && ' + $testCmd + ' && ' + $dspTestCmd + ' && ' + $probeCmd + ' && ' + $registeredSmokeCmd)
+    & cmd.exe /d /s /c ('call "' + $vcvars + '" >nul && ' + $dllCmd + ' && ' + $testCmd + ' && ' + $dspTestCmd + ' && ' + $probeCmd + ' && ' + $registeredSmokeCmd + ' && ' + $endpointCmd)
     if ($LASTEXITCODE -ne 0) { throw "APO compiler/linker failed (exit $LASTEXITCODE)" }
-    if (!(Test-Path $dll) -or !(Test-Path $exe) -or !(Test-Path $dspExe) -or !(Test-Path $probeExe) -or !(Test-Path $registeredSmokeExe)) { throw 'APO build files missing' }
+    if (!(Test-Path $dll) -or !(Test-Path $exe) -or !(Test-Path $dspExe) -or !(Test-Path $probeExe) -or !(Test-Path $registeredSmokeExe) -or !(Test-Path $endpointTestExe)) { throw 'APO build files missing' }
     if (!$SkipSmokeTest) {
         & $dspExe
         if ($LASTEXITCODE -ne 0) { throw "DSP filter tests failed ($LASTEXITCODE)" }

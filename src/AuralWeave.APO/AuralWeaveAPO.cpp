@@ -3,6 +3,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <audioenginebaseapo.h>
+#include <mmdeviceapi.h>
 #include <baseaudioprocessingobject.h>
 #include "ApoDsp.hpp"
 #include <atomic>
@@ -92,6 +93,64 @@ auralweave::apo::DspSettings read_settings(bool capture) noexcept {
     return settings;
 }
 
+
+bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes) noexcept {
+    // System-effects initialization v2+ identifies the actual endpoint.
+    // We do NOT infer an endpoint from Capture/Render direction or the system
+    // default; this avoids affecting unrelated microphones and speakers.
+    if (!base || bytes < sizeof(APOInitSystemEffects2) ||
+        base->cbSize < sizeof(APOInitSystemEffects2))
+        return false;
+    const auto* info=reinterpret_cast<const APOInitSystemEffects2*>(base);
+    if (!info->pDeviceCollection) return false;
+    UINT count=0;
+    if (FAILED(info->pDeviceCollection->GetCount(&count)) || count==0) return false;
+    IMMDevice* endpoint=nullptr;
+    if (FAILED(info->pDeviceCollection->Item(count-1,&endpoint)) || !endpoint)
+        return false;
+    LPWSTR id=nullptr;
+    const HRESULT hr=endpoint->GetId(&id);
+    endpoint->Release();
+    if (FAILED(hr) || !id) return false;
+    // MMDevice ids end with a GUID (e.g. {0.0.1.00000000}.{GUID}).
+    const wchar_t* open=wcsrchr(id,L'{');
+    GUID guid{};
+    bool enabled=false;
+    if (open && wcslen(open)==38 && SUCCEEDED(CLSIDFromString(open,&guid))) {
+        wchar_t normalized[40]{};
+        if (StringFromGUID2(guid,normalized,40)) {
+            wchar_t path[160]{};
+            if(swprintf_s(path,L"SOFTWARE\\AuralWeaveAPO\\Endpoints\\%s",normalized)>0) {
+                HKEY key{};
+                if(RegOpenKeyExW(HKEY_LOCAL_MACHINE,path,0,KEY_QUERY_VALUE,&key)==ERROR_SUCCESS) {
+                    wchar_t storedId[256]{};
+                    DWORD idKind=0,idBytes=sizeof(storedId);
+                    const LONG idRc=RegQueryValueExW(key,L"EndpointId",nullptr,
+                        &idKind,reinterpret_cast<BYTE*>(storedId),&idBytes);
+                    // Bind the choice to the exact MMDevice ID, not merely
+                    // an unrelated device that happens to use the same GUID.
+                    const bool identityMatches =
+                        idRc==ERROR_SUCCESS && idKind==REG_SZ &&
+                        idBytes>=sizeof(wchar_t) && idBytes<=sizeof(storedId) &&
+                        storedId[255]==L'\0' &&
+                        (_wcsicmp(storedId,id)==0 ||
+                         (_wcsnicmp(storedId,L"SWD\\MMDEVAPI\\",13)==0 &&
+                          _wcsicmp(storedId+13,id)==0));
+                    DWORD value=0,kind=0,size=sizeof(value);
+                    if(identityMatches &&
+                        RegQueryValueExW(key,L"Enabled",nullptr,&kind,
+                        reinterpret_cast<BYTE*>(&value),&size)==ERROR_SUCCESS &&
+                        kind==REG_DWORD && size==sizeof(value) && value==1)
+                        enabled=true;
+                    RegCloseKey(key);
+                }
+            }
+        }
+    }
+    CoTaskMemFree(id);
+    return enabled;
+}
+
 class EndpointApo final: public CBaseAudioProcessingObject, public IAudioSystemEffects {
 public:
     explicit EndpointApo(bool capture):
@@ -127,6 +186,7 @@ public:
         if (init->cbSize<sizeof(APOInitBaseStruct) || init->cbSize>bytes ||
             init->clsid!=(capture_ ? kCapture : kRender)) return E_INVALIDARG;
         settings_=read_settings(capture_);
+        processing_enabled_=read_endpoint_enabled(init,bytes);
         m_bIsInitialized=true;
         return S_OK;
     }
@@ -186,7 +246,7 @@ public:
         auto* dst=reinterpret_cast<float*>(out->pBuffer);
         const size_t samples=static_cast<size_t>(frames)*channels_;
         if (src!=dst) std::memcpy(dst,src,samples*sizeof(float));
-        dsp_.Process(dst,frames);
+        if (processing_enabled_) dsp_.Process(dst,frames);
         out->u32BufferFlags=BUFFER_VALID;
     }
 protected:
@@ -201,6 +261,7 @@ protected:
 private:
     std::atomic<ULONG> refs_{1};
     bool capture_;
+    bool processing_enabled_{false};
     UINT32 channels_{0};
     UINT32 max_frames_{0};
     auralweave::apo::DspSettings settings_{};

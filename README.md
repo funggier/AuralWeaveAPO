@@ -22,6 +22,7 @@ Implemented:
 - Build script, COM audio-graph smoke test, native DSP tests, and explicit experimental per-endpoint install/uninstall manager.
 - Device and parent-driver Preflight (read-only) detects signed-package requirements, vendor Composite Endpoint Effects and incompatible overrides.
 - Tested COM-only Register / Unregister / Re-register cycle on Windows 10 with SHA-256 ownership, explicit wait for regsvr32 completion, and verification that original Realtek composite effects are unchanged.
+- A separate **AuralWeaveAPO Device Properties** window with per-device **Enable AuralWeaveAPO** checkbox, installed in the Windows Start Menu. ON/OFF is a persistent *preference only* until the APO is associated with the selected endpoint via a supported driver package.
 
 Not implemented/verified yet:
 - Actual binding of a supported driver endpoint using an officially signed extension/component INF.
@@ -31,6 +32,38 @@ Not implemented/verified yet:
 - A production installer and automated updates.
 
 Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
+
+## Per-device Enable AuralWeaveAPO checkbox
+
+Launch **AuralWeaveAPO Settings** from the Windows Start Menu or run:
+
+    .\AuralWeaveAPO-Settings.cmd
+
+Select Line In or another input/output endpoint and choose
+**Enable AuralWeaveAPO**. The preference is stored for that exact device,
+with OFF as the default, and takes effect when a future, properly attached APO
+is initialized. The settings window displays a warning when it is not
+attached. The existing Windows **Enable audio enhancements** checkbox is
+a separate master switch and is not altered by our program.
+
+This is currently a **separate settings window**, not a checkbox embedded
+into Microsoft's original Advanced tab. A device-specific control-panel
+property-page extension needs a proper INF and coexistence checks.
+See [device toggle implementation and test](docs/DEVICE_TOGGLE.md).
+
+Installed UI files:
+
+    C:\Program Files\AuralWeaveAPO\Settings\AuralWeaveAPO-Settings.cmd
+
+To install/remove only the settings window and Start Menu shortcut:
+
+    .\scripts\install-settings-ui.ps1 -Action Install -Confirm
+    .\scripts\install-settings-ui.ps1 -Action Uninstall -Confirm
+
+On Windows 10, the device-specific registry preference was validated with
+synthetic audio processed via APOInitSystemEffects2 and an actual Realtek
+Line In IMMDevice identity: OFF -> passthrough (1.0x), ON -> gain (2.0x).
+No Windows audio endpoint, OEM effect, or active audio stream was changed.
 
 ## Build
 
@@ -105,6 +138,9 @@ Result: dist\AuralWeaveAPO-Windows-x64-diagnostics.zip. The file is **NOT a sign
 - scripts/test-linein.ps1 and Test-LineIn.cmd: 2-second optional read-only audio capture diagnostic (no samples saved).
 - scripts/package-diagnostics.ps1: creates a local unsigned diagnostics archive, not an installable driver.
 - scripts/register-com-only.ps1: guarded, reversible COM-only system registration; DOES NOT attach to an audio endpoint.
+- scripts/AuralWeaveAPO-Settings.ps1 and AuralWeaveAPO-Settings.cmd: device preferences and separate GUI.
+- scripts/install-settings-ui.ps1: reversible Windows Start Menu + Program Files UI installer.
+- scripts/test-endpoint-toggle.ps1: synthetic per-device ON/OFF DSP regression test.
 - docs/APO_DEPLOYMENT.md: integration architecture, safety boundaries and current release gates.
 - Remaining AuralWeave files: original native DSP, desktop UI and project documentation retained for reference and phased refactoring.
 

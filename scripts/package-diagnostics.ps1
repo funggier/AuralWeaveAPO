@@ -12,15 +12,21 @@ $items=@(
  'build\apo\AuralWeaveAPODspTests.exe',
  'build\apo\AuralWeaveAPOLiveProbe.exe',
  'build\apo\AuralWeaveAPORegisteredSmoke.exe',
+ 'build\apo\AuralWeaveAPOEndpointToggleTests.exe',
  'scripts\manage-apo.ps1',
  'scripts\test-linein.ps1',
  'scripts\register-com-only.ps1',
+ 'scripts\AuralWeaveAPO-Settings.ps1',
+ 'scripts\install-settings-ui.ps1',
+ 'scripts\test-endpoint-toggle.ps1',
  'scripts\build-apo.ps1',
  'Test-LineIn.cmd',
+ 'AuralWeaveAPO-Settings.cmd',
  'README.md',
  'docs\APO_DEPLOYMENT.md',
  'docs\OFFICIAL_DRIVER_INSTALLATION_PLAN.md',
  'docs\COM_REGISTRATION.md',
+ 'docs\DEVICE_TOGGLE.md',
  'LICENSE'
 )
 foreach($item in $items){
@@ -39,6 +45,8 @@ $info=[ordered]@{
  ArtifactType='UNSIGNED_DIAGNOSTIC_ONLY'
  Architecture='Windows x64'
  DriverInstalled=$false
+ PerDeviceSettingsUiSupported=$true
+ PerDeviceSettingIsNotAudioEngineActivation=$true
  ComOnlyRegistrationSupported=$true
  ComOnlyRegistrationIsNotEndpointActivation=$true
  APOAttachedToEndpoint=$false
