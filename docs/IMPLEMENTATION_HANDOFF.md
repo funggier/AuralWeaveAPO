@@ -215,3 +215,26 @@ The current protected Windows Audio Engine does not load the APO.
 This is a concrete external signing/deployment gate, not a completed
 user-facing Line In processing feature. Do not present as usable.
 Do not disable protected audio, overwrite OEM EFX or interrupt active audio.
+
+## Local test signing completed 2026-11-28
+
+User enabled TESTSIGNING=Yes in BCD and Secure Boot=False.
+NtQuerySystemInformation(103) confirms CURRENT kernel CI options
+0x00002001, TESTSIGN 0x2 INACTIVE. User reboot required to activate;
+never reboot automatically while user is monitoring audio.
+New local test signing RSA3072 SHA256 nonexportable certificate:
+CE513673FC76EDB2A6E67A96A63554D803E4CCCF, in
+LocalMachine My/Root/TrustedPublisher. No private key export.
+scripts/sign-test-driver-packages.ps1 signs isolated APO DLL and
+Component + Realtek SFX Candidate CATs using SignTool. All valid
+local test Authenticode signatures and .cat verified with SignTool /pa.
+No INF installed, no audio service stopped, no protected audio bypass.
+
+OEM Realtek oem42.inf/oem43.inf and capture FX registry have read-only
+backups in build/driver/test-signed-win10/rollback-backup.
+Scripts check-running-testsigning.ps1 and
+preflight-test-driver-install.ps1 perform READ-ONLY readiness checks.
+The current preflight gate is FALSE only because kernel test mode has
+not been enabled by a reboot. Even after reboot, protected audiodg,
+Windows 10 INF compatibility and real SFX runtime are UNVERIFIED.
+See docs/LOCAL_TEST_SIGNING_TH.md for details and cleanup.

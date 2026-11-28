@@ -55,6 +55,38 @@ attachment is implied.
 
 Details: [Passive Line In Monitoring](docs/LINEIN_MONITOR.md).
 
+## Local Windows 10 driver test signing
+
+On the authorized test PC, the user configured BCD TESTSIGNING=Yes.
+AuralWeaveAPO created a **local RSA3072 self-signed test certificate**
+(nonexportable private key in Windows LocalMachine My store, public
+trust in Root and TrustedPublisher), and used it to sign staged copies
+of the native APO DLL and both Windows 10 driver catalogs.
+
+The DLL and catalogs verify `Valid` locally with SignTool and
+Authenticode. The signed files remain **local and gitignored** under
+`build/driver/test-signed-win10/`; never publish this test identity.
+
+**Important:** The running kernel's Code Integrity options were
+`0x00002001`, which does not include TESTSIGN bit `0x2`.
+The user must first reboot for the newly enabled TESTSIGNING BCD
+setting to become active. No reboot or driver installation was
+performed during active audio monitoring.
+
+Read-only status and preflight:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-running-testsigning.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\preflight-test-driver-install.ps1
+
+Scripts for repeatable signing (authorized local PC only):
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\sign-test-driver-packages.ps1
+
+See [Test signing, backups, cleanup and limitations](docs/LOCAL_TEST_SIGNING_TH.md).
+The signed Windows 10 component/extension INF pair is an *experimental*
+deployment candidate; a valid self-signed signature **does not
+establish** protected audiodg compatibility or production readiness.
+
 ## Physical Realtek Line In: definitive feasibility outcome
 
 AuralWeaveAPO has a real Windows 10 x64 SFX driver-extension **offline

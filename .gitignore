@@ -41,3 +41,8 @@ Desktop.ini
 .env
 .env.*
 !.env.example
+# Never commit private signing identities or external trust material
+*.pfx
+*.p12
+*.pem
+*.key
