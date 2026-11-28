@@ -1,0 +1,93 @@
+; AuralWeaveAPO isolated AudioProcessingObject-class INF prototype for Windows 10 19045 x64.
+; OFFLINE LAB ONLY. Not associated with an active audio endpoint.
+; A companion extension must create a matching child component; this is not
+; an independent driver installer and does not bind Realtek Line In.
+; Windows 10 1809+ supports HKR APO registration; runtime is NOT proven.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = AudioProcessingObject
+ClassGuid   = {5989fce8-9cd0-467d-8a6a-5419e31529d4}
+Provider    = %Vendor%
+DriverVer   = 11/28/2026,0.3.0.0
+CatalogFile = AuralWeaveAPOIsolated.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%Vendor% = DeviceModels,NTamd64.10.0...19045
+
+[DeviceModels.NTamd64.10.0...19045]
+%DeviceName% = ApoComponent_Install,SWC\VEN_AURA&CID_AWAPO
+
+[ApoComponent_Install.NT]
+CopyFiles = Apo_CopyFiles
+AddReg    = Apo_AddReg
+
+[ApoComponent_Install.NT.Services]
+AddService = ,2
+
+[ApoComponent_Install.NT.HW]
+AddReg = Apo_DeviceName
+
+[Apo_DeviceName]
+HKR,,FriendlyName,,%DeviceName%
+
+[Apo_CopyFiles]
+AuralWeaveAPO.dll
+
+[Apo_AddReg]
+; Capture CLSID; 64-slot real-time graph is implemented in this COM class.
+HKR,Classes\CLSID\%CaptureCLSID%,,,%CaptureFriendlyName%
+HKR,Classes\CLSID\%CaptureCLSID%\InProcServer32,,0x00020000,%13%\AuralWeaveAPO.dll
+HKR,Classes\CLSID\%CaptureCLSID%\InProcServer32,ThreadingModel,,"Both"
+
+; Render CLSID
+HKR,Classes\CLSID\%RenderCLSID%,,,%RenderFriendlyName%
+HKR,Classes\CLSID\%RenderCLSID%\InProcServer32,,0x00020000,%13%\AuralWeaveAPO.dll
+HKR,Classes\CLSID\%RenderCLSID%\InProcServer32,ThreadingModel,,"Both"
+
+; Componentized APO registration relative to the software component.
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"FriendlyName",,%CaptureFriendlyName%
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"Copyright",,%Copyright%
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MajorVersion",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MinorVersion",0x00010001,0
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"Flags",0x00010001,0x0000000e
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MinInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MaxInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MinOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MaxOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"MaxInstances",0x00010001,0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"NumAPOInterfaces",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%CaptureCLSID%,"APOInterface0",,"%IAudioProcessingObject%"
+
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"FriendlyName",,%RenderFriendlyName%
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"Copyright",,%Copyright%
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MajorVersion",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MinorVersion",0x00010001,0
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"Flags",0x00010001,0x0000000e
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MinInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MaxInputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MinOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MaxOutputConnections",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"MaxInstances",0x00010001,0xffffffff
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"NumAPOInterfaces",0x00010001,1
+HKR,AudioEngine\AudioProcessingObjects\%RenderCLSID%,"APOInterface0",,"%IAudioProcessingObject%"
+
+[DestinationDirs]
+Apo_CopyFiles = 13
+
+[SourceDisksNames]
+1 = %DiskName%
+
+[SourceDisksFiles]
+AuralWeaveAPO.dll = 1
+
+[Strings]
+Vendor                = "AuralWeave"
+DeviceName            = "AuralWeaveAPO Audio Effects Component"
+DiskName              = "AuralWeaveAPO Effects Components"
+CaptureFriendlyName   = "AuralWeaveAPO Capture Filters"
+RenderFriendlyName    = "AuralWeaveAPO Render Filters"
+Copyright             = "Copyright AuralWeave MIT"
+CaptureCLSID          = "{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}"
+RenderCLSID           = "{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}"
+IAudioProcessingObject = "{FD7F2B29-24D0-4B5C-B177-592C39F9CA10}"

@@ -1,5 +1,63 @@
 # AuralWeaveAPO — Handoff หลังรีสตาร์ต (28 พฤศจิกายน 2026)
 
+## UPDATE — Windows 10 AudioProcessingObject-class INF และ PnP ROOT Lab (15:38–15:50)
+
+อ่านรายละเอียดผลทดลอง **[WIN10_ISOLATED_APO_PNP_20261128_TH.md](WIN10_ISOLATED_APO_PNP_20261128_TH.md)**
+ก่อนทำต่อ. ช่วงนี้ได้พัฒนาและทดสอบบน Windows 10 build 19045 จริง:
+
+- สร้าง INF ใหม่ Class=AudioProcessingObject, ClassGuid
+  {5989fce8-9cd0-467d-8a6a-5419e31529d4}, device-relative HKR
+  สำหรับ Capture/Render COM/APO; WDK InfVerif /w /u /h ผ่าน และ
+  Inf2Cat + Test-signed Catalog/DLL Valid. เดิม SoftwareComponent+HKCR
+  ยังไม่ผ่าน modern isolation rules.
+- สร้าง Realtek Topology SFX Candidate เฉพาะ RtLineInTopo_C3 ให้เพิ่ม
+  StreamEffectClsid PID13 แบบ APPEND กับ SFX DEFAULT/SPEECH PID5 แบบ
+  NOCLOBBER, ไม่เขียนทับ OEM EFX PID15/EFX processing modes PID7.
+  **ยังไม่ได้ bind Realtek**; เป็นเพียง candidate ที่ผ่าน syntax/signability.
+- ทดสอบ stage/rollback Component INF และ Topology SFX INF ผ่าน Driver Store
+  จริงโดยไม่มี /install; หลังทดสอบลบ published oem97.inf ทั้งหมดที่เป็น
+  ของการทดลอง.
+- สำรอง OEM ครบ **oem12.inf (Realtek extension), oem26.inf (A-Volute
+  extension), oem42.inf (Realtek media), oem43.inf (Realtek APO)** พร้อม
+  registry original Line In/KS Topology และ SHA256 ใน local build\driver.
+- สร้าง synthetic PnP ROOT lab HWID
+  ROOT\AURALWEAVEAPO_PNP_LAB_20261128 (ไม่แตะ physical Realtek).
+  devcon install สำเร็จ, Device InstanceId คือ ROOT\AUDIOPROCESSINGOBJECT\0000
+  และ published INF คือ oem97.inf. ยืนยันผ่าน PnP driver key
+  {5989fce8-9cd0-467d-8a6a-5419e31529d4}\0001 ว่ามี
+  **device-scoped HKR COM + AudioEngine registration จริง**
+  และ InprocServer32 ชี้ DLL ที่เซ็นทดสอบใน Windows DriverStore
+  (Authenticode Valid; hash ตรง). Capture และ Render ผ่านทั้งคู่.
+- ทดสอบถอน PnP ROOT device และลบเฉพาะ package ที่เป็นเจ้าของสำเร็จ.
+  **ผลหลังทดสอบ:** ไม่มี synthetic devnode, ไม่มี oem97.inf ค้าง,
+  ไม่มี journal ค้าง, COM-only เดิม hash/owner unchanged, Original Realtek
+  EFX ไม่เปลี่ยน, audiodg.exe PID 3792 ยังคงทำงาน.
+- Regression ใหม่ **27/27 PASS**; PnP HKR/signature/rollback **11/11 PASS**;
+  รุ่นเก่า **13/13 PASS**, DSP/64-stage RNNoise/native COM synthetic tests PASS.
+- **ยังไม่พิสูจน์เสียงผ่าน audiodg.exe / OBS / Discord** และยังไม่ติดตั้ง
+  Realtek SFX extension แบบ live. ต้องทำ distinct isolated CLSID separation
+  กับ Native DLL, physical bind/unbind rollback/health gate และ live
+  APOProcess waveform comparison ให้สำเร็จก่อน. ห้ามอ้างว่าเสร็จ.
+- ระหว่างช่วงทดลองพบ working-tree edits ใน
+  src/AuralWeave.APO/AuralWeaveAPO.cpp และ apo_smoke.cpp ซึ่งเพิ่ม
+  isolated CLSIDs ใหม่ แยกจาก legacy COM-only; **อย่า overwrite**
+  การเปลี่ยนแปลงเหล่านั้นโดยไม่ตรวจสถานะ Git อีกครั้ง.
+- Scripts ใหม่อยู่ใน scripts\build-isolated-win10-apo-package.ps1,
+  build-topo-sfx-package.ps1, audit-realtek-topology-sfx.ps1,
+  isolated-apo-store-lab.ps1, topo-extension-store-lab.ps1,
+  backup-realtek-activation.ps1, test-win10-isolated-packages.ps1,
+  build-isolated-apo-pnp-lab.ps1, pnp-isolated-apo-lab.ps1,
+  inspect-isolated-pnp-registration.ps1,
+  test-win10-pnp-rollback.ps1.
+
+**Next gate:** ตรวจ native isolated CLSID และเซ็น DLL รุ่นที่รองรับ,
+ตรวจ INF และ signed package ให้ตรงกับ CLSID ใหม่, สร้าง host/COM live
+activation evidence + rollback จริงสำหรับ physical Realtek แต่ยังไม่
+เสี่ยง install ขณะเสียงกำลังใช้งานโดยไม่รู้ recovery path.
+
+---
+
+
 ## UPDATE — การทดลอง Windows 10 จริงหลัง Handoff (15:27–15:33)
 
 รายละเอียดและหลักฐาน: [WIN10_DRIVER_STORE_COM_LAB_20261128_TH.md](WIN10_DRIVER_STORE_COM_LAB_20261128_TH.md)
