@@ -4,8 +4,11 @@
 #include <windows.h>
 #include <audioenginebaseapo.h>
 #include <baseaudioprocessingobject.h>
+#include "ApoDsp.hpp"
 #include <atomic>
 #include <cstring>
+#include <algorithm>
+#include <cmath>
 #include <new>
 #include <cstdio>
 #include <cwchar>
@@ -26,19 +29,34 @@ const APO_REG_PROPERTIES kRenderProperties = {
 std::atomic<ULONG> gInstances{0};
 std::atomic<ULONG> gServerLocks{0};
 
-float read_gain(bool capture) noexcept {
-    // Only called during non-real-time initialization, not from APOProcess.
+DWORD read_dword(HKEY key,const wchar_t* name,DWORD fallback,
+                 DWORD maximum) noexcept {
+    DWORD value=fallback, bytes=sizeof(value), type=0;
+    if (!key || RegQueryValueExW(key,name,nullptr,&type,
+        reinterpret_cast<BYTE*>(&value),&bytes)!=ERROR_SUCCESS ||
+        type!=REG_DWORD || bytes!=sizeof(value) || value>maximum)
+        return fallback;
+    return value;
+}
+auralweave::apo::DspSettings read_settings(bool capture) noexcept {
+    // Read settings once before the APO is locked. Legacy gain values remain
+    // compatible. Registry reads MUST NEVER occur inside APOProcess.
+    auralweave::apo::DspSettings settings{};
     HKEY key{};
-    if (RegOpenKeyExW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\AuralWeaveAPO",
-                      0, KEY_QUERY_VALUE, &key) != ERROR_SUCCESS) return 1.0f;
-    DWORD percentage=100, kind=0, bytes=sizeof(percentage);
-    const LONG result=RegQueryValueExW(key, capture ? L"CaptureGainPercent"
-        : L"RenderGainPercent", nullptr, &kind,
-        reinterpret_cast<BYTE*>(&percentage), &bytes);
+    if(RegOpenKeyExW(HKEY_LOCAL_MACHINE,L"SOFTWARE\\AuralWeaveAPO",0,
+                     KEY_QUERY_VALUE,&key)!=ERROR_SUCCESS) return settings;
+    const wchar_t* gain=capture ? L"CaptureGainPercent" : L"RenderGainPercent";
+    const wchar_t* gate=capture ? L"CaptureGateEnabled" : L"RenderGateEnabled";
+    const wchar_t* gateDb=capture ? L"CaptureGateThresholdDb" : L"RenderGateThresholdDb";
+    const wchar_t* limiter=capture ? L"CaptureLimiterEnabled" : L"RenderLimiterEnabled";
+    const wchar_t* ceiling=capture ? L"CaptureLimiterCeilingDb" : L"RenderLimiterCeilingDb";
+    settings.gain=static_cast<float>(read_dword(key,gain,100,400))/100.0f;
+    settings.gate_enabled=read_dword(key,gate,0,1)!=0;
+    settings.gate_threshold_db=-static_cast<float>(read_dword(key,gateDb,55,80));
+    settings.limiter_enabled=read_dword(key,limiter,0,1)!=0;
+    settings.limiter_ceiling_db=-static_cast<float>(read_dword(key,ceiling,1,24));
     RegCloseKey(key);
-    if (result!=ERROR_SUCCESS || kind!=REG_DWORD || bytes!=sizeof(DWORD) ||
-        percentage>400) return 1.0f;
-    return static_cast<float>(percentage)/100.0f;
+    return settings;
 }
 
 class EndpointApo final: public CBaseAudioProcessingObject, public IAudioSystemEffects {
@@ -75,7 +93,7 @@ public:
         const auto* init=reinterpret_cast<const APOInitBaseStruct*>(data);
         if (init->cbSize<sizeof(APOInitBaseStruct) || init->cbSize>bytes ||
             init->clsid!=(capture_ ? kCapture : kRender)) return E_INVALIDARG;
-        gain_=read_gain(capture_);
+        settings_=read_settings(capture_);
         m_bIsInitialized=true;
         return S_OK;
     }
@@ -83,6 +101,33 @@ public:
             IAudioMediaType* requested, IAudioMediaType** supported) override {
         return CBaseAudioProcessingObject::IsInputFormatSupported(
             output, requested, supported);
+    }
+    HRESULT STDMETHODCALLTYPE LockForProcess(UINT32 inputCount,
+            APO_CONNECTION_DESCRIPTOR** inputs, UINT32 outputCount,
+            APO_CONNECTION_DESCRIPTOR** outputs) override {
+        const HRESULT hr=CBaseAudioProcessingObject::LockForProcess(
+            inputCount,inputs,outputCount,outputs);
+        if(FAILED(hr)) return hr;
+        if(inputCount!=1 || outputCount!=1 || !inputs || !outputs ||
+           !inputs[0] || !outputs[0]) {
+            CBaseAudioProcessingObject::UnlockForProcess();
+            return E_INVALIDARG;
+        }
+        // Base validates equal formats; initialize all filter state here,
+        // not from the Windows audio engine real-time process callback.
+        const float rate=GetFramesPerSecond();
+        if(!std::isfinite(rate) || rate<8000.0f || rate>384000.0f ||
+           !dsp_.Prepare(static_cast<UINT32>(rate),channels_,settings_)) {
+            CBaseAudioProcessingObject::UnlockForProcess();
+            return E_INVALIDARG;
+        }
+        max_frames_=std::min(inputs[0]->u32MaxFrameCount,
+                             outputs[0]->u32MaxFrameCount);
+        return S_OK;
+    }
+    HRESULT STDMETHODCALLTYPE UnlockForProcess() override {
+        max_frames_=0;
+        return CBaseAudioProcessingObject::UnlockForProcess();
     }
     void STDMETHODCALLTYPE APOProcess(UINT32 inputCount,
             APO_CONNECTION_PROPERTY** inputs, UINT32 outputCount,
@@ -98,21 +143,17 @@ public:
             out->u32BufferFlags=in->u32BufferFlags;
             return;
         }
-        if (!in->pBuffer || !out->pBuffer || channels_==0) {
+        if (!in->pBuffer || !out->pBuffer || channels_==0 ||
+            max_frames_==0 || frames>max_frames_) {
             out->u32BufferFlags=BUFFER_INVALID;
+            out->u32ValidFrameCount=0;
             return;
         }
         const auto* src=reinterpret_cast<const float*>(in->pBuffer);
         auto* dst=reinterpret_cast<float*>(out->pBuffer);
         const size_t samples=static_cast<size_t>(frames)*channels_;
-        if (gain_==1.0f) {
-            if (src!=dst) std::memcpy(dst,src,samples*sizeof(float));
-        } else {
-            for (size_t i=0;i<samples;++i) {
-                const float v=src[i]*gain_;
-                dst[i]=v>1.0f ? 1.0f : (v< -1.0f ? -1.0f : v);
-            }
-        }
+        if (src!=dst) std::memcpy(dst,src,samples*sizeof(float));
+        dsp_.Process(dst,frames);
         out->u32BufferFlags=BUFFER_VALID;
     }
 protected:
@@ -128,7 +169,9 @@ private:
     std::atomic<ULONG> refs_{1};
     bool capture_;
     UINT32 channels_{0};
-    float gain_{1.0f};
+    UINT32 max_frames_{0};
+    auralweave::apo::DspSettings settings_{};
+    auralweave::apo::DspChain dsp_{};
 };
 
 class Factory final: public IClassFactory {

@@ -18,14 +18,15 @@ Once deployed to a supported endpoint, this requires **no virtual microphone, vi
 Implemented:
 - Separate 64-bit COM Capture and Render APO classes and GUIDs.
 - IAudioSystemEffects plus Windows Audio Processing Object interfaces.
-- Float32 passthrough and gain (0–400%); no extra buffering, no blocking code on the real-time processing path.
-- Build script, local smoke test, and explicit experimental per-endpoint install/uninstall manager.
+- Float32 passthrough, gain (0–400%), noise gate (−80 to 0 dBFS), and zero-lookahead limiter (−24 to 0 dBFS); no extra buffering, locks, file I/O or registry access in the real-time callback.
+- Build script, COM audio-graph smoke test, native DSP tests, and explicit experimental per-endpoint install/uninstall manager.
+- Device and parent-driver Preflight (read-only) detects signed-package requirements, vendor Composite Endpoint Effects and incompatible overrides.
 
 Not implemented/verified yet:
 - Actual binding of a supported driver endpoint using an officially signed extension/component INF.
 - Capture/render end-to-end signal tests and latency/dropout validation.
 - Safe interoperability with all OEM endpoint enhancements.
-- Integrating the full AuralWeave native RNNoise/EQ/VST filter chain into audiodg.exe (source is present but not connected).
+- Integrating the remaining AuralWeave native RNNoise/EQ/compressor/VST filters into audiodg.exe (source is present but not connected). Current Gain/Gate/Limiter chain is APO-specific and follows the original audio algorithms.
 - A production installer and automated updates.
 
 Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
@@ -36,7 +37,7 @@ On Windows x64, with Visual Studio C++ tools and Windows SDK:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo.ps1
 
-Result: build\apo\AuralWeaveAPO.dll and build\apo\AuralWeaveAPOSmoke.exe.
+Result: build\apo\AuralWeaveAPO.dll, build\apo\AuralWeaveAPOSmoke.exe and build\apo\AuralWeaveAPODspTests.exe.
 
 Read-only endpoint discovery:
 
@@ -46,13 +47,25 @@ Status:
 
     powershell -NoProfile -File .\scripts\manage-apo.ps1 -Action Status
 
+Read-only Preflight of a chosen audio device (use an exact InstanceId from List):
+
+    .\scripts\manage-apo.ps1 -Action Preflight -Direction Capture -EndpointId '<instance-id>' -AsJson
+
+Get the current filter configuration:
+
+    .\scripts\manage-apo.ps1 -Action GetFilters -Direction Capture
+
+Configure capture filters (requires elevated PowerShell; no registry changes with -WhatIf):
+
+    .\scripts\manage-apo.ps1 -Action SetFilters -Direction Capture -GainPercent 100 -GateEnabled -GateThresholdDb 55 -LimiterEnabled -LimiterCeilingDb 1 -Confirm
+
 An **experimental, unsupported registry-based deployment** option exists in scripts/manage-apo.ps1, but must only be used on a backed-up test machine with explicit parameters and administrative confirmation. Please read [APO Deployment and Safety](docs/APO_DEPLOYMENT.md) first. It is *not* a substitute for the proper signed INF deployment path.
 
 ## Source layout
 
 - src/AuralWeave.APO: new native Windows APO DLL and COM smoke test.
 - scripts/build-apo.ps1: build/test without installing or modifying Windows.
-- scripts/manage-apo.ps1: device discovery, gain settings and development-only install/uninstall.
+- scripts/manage-apo.ps1: safe device preflight, filter configuration and development-only install/uninstall.
 - docs/APO_DEPLOYMENT.md: integration architecture, safety boundaries and current release gates.
 - Remaining AuralWeave files: original native DSP, desktop UI and project documentation retained for reference and phased refactoring.
 
@@ -61,3 +74,5 @@ An **experimental, unsupported registry-based deployment** option exists in scri
 Copied from funggier/AuralWeave at commit 83536203bafa00921ca60561776645cf6a4fe1ad.
 Existing MIT license and third-party notices/licenses are preserved.
 No special Microsoft license fee is required to write a user-mode APO; proper deployment and code-signing requirements are a separate matter.
+
+**Hardware test:** Read-only Preflight of Line In (Realtek(R) Audio) on Windows 10 found a pre-existing Composite Endpoint Effect, so the experimental direct Registry method correctly reports ineligible. This driver needs a properly supported/compatible installer path; no live device modification has been performed.

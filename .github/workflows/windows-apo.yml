@@ -36,6 +36,7 @@ jobs:
           path: |
             build/apo/AuralWeaveAPO.dll
             build/apo/AuralWeaveAPOSmoke.exe
+            build/apo/AuralWeaveAPODspTests.exe
             scripts/manage-apo.ps1
             docs/APO_DEPLOYMENT.md
           if-no-files-found: error

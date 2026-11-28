@@ -12,18 +12,24 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $src = Join-Path $root 'src\AuralWeave.APO'
 $cpp = Join-Path $src 'AuralWeaveAPO.cpp'
 $smoke = Join-Path $src 'apo_smoke.cpp'
+$dsp = Join-Path $src 'ApoDsp.cpp'
+$dspTest = Join-Path $src 'apo_dsp_test.cpp'
 $dll = Join-Path $out 'AuralWeaveAPO.dll'
 $exe = Join-Path $out 'AuralWeaveAPOSmoke.exe'
+$dspExe = Join-Path $out 'AuralWeaveAPODspTests.exe'
 $common = '/nologo /std:c++20 /EHsc /O2 /W4 /WX /MD /DUNICODE /D_UNICODE /utf-8'
-$dllCmd = 'cl ' + $common + ' /LD "' + $cpp + '" /link /NOLOGO /MANIFEST:NO /OUT:"' + $dll +
+$dllCmd = 'cl ' + $common + ' /LD "' + $cpp + '" "' + $dsp + '" /link /NOLOGO /MANIFEST:NO /OUT:"' + $dll +
   '" /EXPORT:DllGetClassObject /EXPORT:DllCanUnloadNow /EXPORT:DllRegisterServer /EXPORT:DllUnregisterServer audiobaseprocessingobject.lib audiomediatypecrt.lib audioeng.lib legacy_stdio_definitions.lib ole32.lib uuid.lib advapi32.lib'
 $testCmd = 'cl ' + $common + ' "' + $smoke + '" /link /NOLOGO /OUT:"' + $exe + '" audiomediatypecrt.lib ole32.lib uuid.lib'
+$dspTestCmd = 'cl ' + $common + ' "' + $dspTest + '" "' + $dsp + '" /link /NOLOGO /OUT:"' + $dspExe + '"'
 Push-Location $out
 try {
-    & cmd.exe /d /s /c ('call "' + $vcvars + '" >nul && ' + $dllCmd + ' && ' + $testCmd)
+    & cmd.exe /d /s /c ('call "' + $vcvars + '" >nul && ' + $dllCmd + ' && ' + $testCmd + ' && ' + $dspTestCmd)
     if ($LASTEXITCODE -ne 0) { throw "APO compiler/linker failed (exit $LASTEXITCODE)" }
-    if (!(Test-Path $dll) -or !(Test-Path $exe)) { throw 'APO build files missing' }
+    if (!(Test-Path $dll) -or !(Test-Path $exe) -or !(Test-Path $dspExe)) { throw 'APO build files missing' }
     if (!$SkipSmokeTest) {
+        & $dspExe
+        if ($LASTEXITCODE -ne 0) { throw "DSP filter tests failed ($LASTEXITCODE)" }
         & $exe
         if ($LASTEXITCODE -ne 0) { throw "APO COM smoke test failed ($LASTEXITCODE)" }
     }
