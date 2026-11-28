@@ -99,6 +99,19 @@ int wmain(int argc,wchar_t** argv){
         init.pDeviceCollection=collection;
         hr=apo->Initialize(sizeof(init),reinterpret_cast<BYTE*>(&init));
         if(FAILED(hr)){result=9;break;}
+        // Exercise the Windows 10 effect-discovery interface with the
+        // exact Windows MMDevice identity, not just a base APO init.
+        IAudioSystemEffects2* effects2=nullptr;
+        hr=apo->QueryInterface(__uuidof(IAudioSystemEffects2),
+                               reinterpret_cast<void**>(&effects2));
+        if(FAILED(hr)||!effects2){result=16;break;}
+        LPGUID effectTypes=nullptr;
+        UINT effectCount=0;
+        const HRESULT effectHr=effects2->GetEffectsList(&effectTypes,
+                                                       &effectCount,nullptr);
+        if(effectTypes)CoTaskMemFree(effectTypes);
+        effects2->Release();
+        if(FAILED(effectHr) || effectCount>3){result=17;break;}
         hr=apo->QueryInterface(__uuidof(IAudioProcessingObjectConfiguration),
                                reinterpret_cast<void**>(&config));
         if(FAILED(hr)){result=10;break;}

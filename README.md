@@ -32,6 +32,34 @@ attach an APO to Realtek or claim Windows Audio Engine activation.
 
 See [Installer, Repair, Uninstaller documentation](docs/INSTALLER.md).
 
+## Windows Audio Engine status (driver deployment)
+
+The native APO now implements IAudioSystemEffects2 for Windows 10
+effect discovery, and advertises Noise Suppression, Equalizer and
+Dynamic Range Compression when corresponding stages are configured.
+COM factories and all 64-stage native DSP regressions pass.
+
+**The original physical Realtek Line In is still NOT attached to the
+Windows Audio Engine.** Its vendor Composite Endpoint Effect must be
+preserved and its device-specific extension/component driver package
+must be signed. The desktop checkbox stores each endpoint's preferred
+state; it does not force-load a DLL into audiodg.exe.
+
+Run the device-specific read-only readiness report:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\check-audio-engine.ps1 -AsJson
+
+A **Windows 11 x64 APO component-INF prototype** has passed WDK InfVerif and
+Inf2Cat catalog generation, with no errors or warnings. It is unsigned,
+does not have an OEM-compatible extension INF and must not be installed
+on the user's Windows 10 Realtek hardware. The Windows 10 SoftwareComponent
+trial was rejected by the current WDK verifier (class registration rule 2661).
+See [driver engineering status](docs/DRIVER_ENGINEERING_STATUS.md).
+
+Build the non-deployable prototype without changing Windows:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-driver-component.ps1
+
 ## Signal paths
 
 - **Capture:** Line In / Microphone -> Windows Capture APO -> Discord, OBS or any compatible application selecting the **same original input device**.

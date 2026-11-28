@@ -123,3 +123,35 @@ From AuralWeaveAPO repo:
   install signed audio-driver INF and does not activate audiodg.exe APO.
 - Use docs/INSTALLER.md for operation and future updates; do not use legacy
   scripts/install-settings-ui.ps1 over a managed Inno Setup installation.
+
+## 2026-11-28 follow-up: prepare native Windows processing activation
+
+- Original Realtek driver and FX properties inspected read-only again:
+  driver oem42.inf 6.0.9879.1, Capture Line In has vendor Composite EFX.
+- Certificate stores inspected for Code Signing private key: none present.
+- C++ EndpointApo now also supports Windows 10 IAudioSystemEffects2 and
+  dynamically reports Noise Suppression / Equalizer / DRC types from the
+  enabled graph at initialization. QI and GetEffectsList tests pass.
+- Rebuilt and re-registered COM-only DLL, tested Capture/Render DSP with
+  nonzero synthetic audio and VB-CABLE endpoint schema-v2 preference,
+  including gain x3, disabled stage x1.5, all effects disabled x1.
+  Test settings removed.
+- New Windows 11 AudioProcessingObject component INF prototype at
+  drivers/win11/AuralWeaveAPOComponent.inf. Staged with DLL; WDK
+  InfVerif /w PASS, Inf2Cat /os:10_CO_X64 PASS (no warnings).
+  Generated catalog and DLL are unsigned; NO extension INF/driver installed.
+- Windows 10 SoftwareComponent INF trial with HKR AudioEngine properties
+  failed current WDK verification rule 2661 (requires
+  AudioProcessingObject class). This remains unresolved for W10 target.
+- Readiness command scripts/check-audio-engine.ps1 -AsJson reports
+  CaptureComponentInstalled=false, unsigned DLL, no eligible certificate,
+  no audio-engine association, Realtek EFX preserved.
+- Two-second Realtek Line In shared capture attempt remained blocked by
+  AUDCLNT_E_DEVICE_IN_USE; test did not stop other apps or save samples.
+- The original physical Line In does NOT yet process audio via AuralWeaveAPO.
+  This must NOT be advertised as fully working or routed into Discord/OBS.
+- Current installer v0.2.0 remains a Desktop UI installer, not a signed
+  Windows audio driver installer; do not include the unsigned prototype.
+- Next required: Realtek-compatible signed per-interface extension INF,
+  valid Windows 10 APO component INF, code-signing, safe spare-device
+  validation and runtime audiodg verification. Do NOT overwrite OEM EFX.

@@ -40,6 +40,24 @@ int wmain(){
         }
         if(properties)CoTaskMemFree(properties);
         if(failed){apo->Release();break;}
+        IAudioSystemEffects2* effects2=nullptr;
+        hr=apo->QueryInterface(__uuidof(IAudioSystemEffects2),
+                               reinterpret_cast<void**>(&effects2));
+        if(FAILED(hr) || !effects2){
+            std::puts("FAIL: Windows 10 IAudioSystemEffects2 COM interface");
+            apo->Release();
+            failed=11;break;
+        }
+        LPGUID effectIds=nullptr;
+        UINT effectCount=999;
+        hr=effects2->GetEffectsList(&effectIds,&effectCount,nullptr);
+        if(FAILED(hr) || effectCount!=0 || effectIds!=nullptr){
+            std::puts("FAIL: uninitialized APO must report no active effects");
+            if(effectIds)CoTaskMemFree(effectIds);
+            effects2->Release();apo->Release();
+            failed=12;break;
+        }
+        effects2->Release();
         APOInitBaseStruct init{sizeof(APOInitBaseStruct),clsid};
         hr=apo->Initialize(sizeof(init),reinterpret_cast<BYTE*>(&init));
         if(FAILED(hr)){

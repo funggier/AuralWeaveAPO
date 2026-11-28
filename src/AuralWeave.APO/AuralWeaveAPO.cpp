@@ -4,6 +4,8 @@
 #include <windows.h>
 #include <audioenginebaseapo.h>
 #include <mmdeviceapi.h>
+#include <ks.h>
+#include <ksmedia.h>
 #include <baseaudioprocessingobject.h>
 #include "ApoDsp.hpp"
 #include "ApoFilterGraph.hpp"
@@ -258,7 +260,7 @@ bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes,
     return enabled;
 }
 
-class EndpointApo final: public CBaseAudioProcessingObject, public IAudioSystemEffects {
+class EndpointApo final: public CBaseAudioProcessingObject, public IAudioSystemEffects2 {
 public:
     explicit EndpointApo(bool capture):
         CBaseAudioProcessingObject(capture ? &kCaptureProperties : &kRenderProperties),
@@ -276,6 +278,8 @@ public:
             *out=static_cast<IAudioProcessingObjectRT*>(this);
         else if (iid==__uuidof(IAudioSystemEffects))
             *out=static_cast<IAudioSystemEffects*>(this);
+        else if (iid==__uuidof(IAudioSystemEffects2))
+            *out=static_cast<IAudioSystemEffects2*>(this);
         if (!*out) return E_NOINTERFACE;
         AddRef();
         return S_OK;
@@ -286,6 +290,52 @@ public:
         if (!left) delete this;
         return left;
     }
+    HRESULT STDMETHODCALLTYPE GetEffectsList(LPGUID* effectIds,
+            UINT* effectCount, HANDLE) override {
+        // Windows 8.1+ effect discovery. Settings are fixed for this APO
+        // instance and only refreshed when Windows initializes a new stream.
+        // Do not report an effect while its endpoint preference is OFF.
+        if (!effectIds || !effectCount) return E_POINTER;
+        *effectIds=nullptr;
+        *effectCount=0;
+        if (!processing_enabled_) return S_OK;
+
+        bool noise=false, eq=false, compression=false;
+        if (use_graph_) {
+            for (std::uint32_t i=0;i<graph_settings_.count;++i) {
+                const auto& stage=graph_settings_.slots[i];
+                if(!stage.enabled) continue;
+                switch(stage.kind) {
+                case auralweave::apo::NativeFilterKind::NoiseGate:
+                case auralweave::apo::NativeFilterKind::Rnnoise:
+                    noise=true;break;
+                case auralweave::apo::NativeFilterKind::Equalizer:
+                    eq=true;break;
+                case auralweave::apo::NativeFilterKind::Compressor:
+                case auralweave::apo::NativeFilterKind::Limiter:
+                    compression=true;break;
+                default:break;
+                }
+            }
+        } else {
+            noise=settings_.gate_enabled;
+            eq=settings_.eq_enabled;
+            compression=settings_.compressor_enabled || settings_.limiter_enabled;
+        }
+        const UINT total=static_cast<UINT>(noise)+static_cast<UINT>(eq)+
+                         static_cast<UINT>(compression);
+        if(!total)return S_OK;
+        auto* result=static_cast<GUID*>(CoTaskMemAlloc(total*sizeof(GUID)));
+        if(!result)return E_OUTOFMEMORY;
+        UINT index=0;
+        if(noise)result[index++]=AUDIO_EFFECT_TYPE_NOISE_SUPPRESSION;
+        if(eq)result[index++]=AUDIO_EFFECT_TYPE_EQUALIZER;
+        if(compression)result[index++]=AUDIO_EFFECT_TYPE_DYNAMIC_RANGE_COMPRESSION;
+        *effectIds=result;
+        *effectCount=total;
+        return S_OK;
+    }
+
     HRESULT STDMETHODCALLTYPE Initialize(UINT32 bytes, BYTE* data) override {
         if (m_bIsInitialized) return APOERR_ALREADY_INITIALIZED;
         if (!data || bytes<sizeof(APOInitBaseStruct)) return E_INVALIDARG;
