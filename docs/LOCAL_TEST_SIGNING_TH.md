@@ -1,3 +1,9 @@
+# POST-REBOOT VERIFIED UPDATE — 28 NOV 2026
+
+User restarted Windows. Kernel Code Integrity is now 0x00202203, TESTSIGN bit 0x2 ACTIVE. Preflight=true; signatures and Realtek backups valid; no AuralWeaveAPO component installed, no driver association, no audiodg activation. Read [post-reboot handoff](HANDOFF_POST_REBOOT_20261128_TH.md) for current next steps. Below is the historical signing/setup record written BEFORE the reboot.
+
+---
+
 # Windows 10 local test signing and rollback preparation
 
 Date: 28 November 2026.

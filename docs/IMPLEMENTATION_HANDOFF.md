@@ -1,3 +1,9 @@
+# CURRENT HANDOFF — POST-REBOOT 28 NOV 2026
+
+**Read [HANDOFF_POST_REBOOT_20261128_TH.md](HANDOFF_POST_REBOOT_20261128_TH.md) first.** Test Mode is ACTIVE after the user's reboot. Test signatures and backups are verified. The remainder of this document is chronological history and contains superseded pre-reboot observations.
+
+---
+
 # AuralWeaveAPO implementation handoff — 2026-11-28
 
 ## User goal

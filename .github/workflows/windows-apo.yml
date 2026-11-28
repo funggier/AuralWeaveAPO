@@ -41,6 +41,8 @@ on:
       - 'docs/FILTER_PARITY_AND_DEPLOYMENT.md'
       - 'docs/VST_HOST.md'
       - 'docs/IMPLEMENTATION_HANDOFF.md'
+      - 'docs/HANDOFF_POST_REBOOT_20261128_TH.md'
+      - 'docs/CONTINUE_PROMPT_POST_REBOOT_TH.md'
       - 'docs/INSTALLER.md'
       - 'docs/DRIVER_ENGINEERING_STATUS.md'
       - 'docs/REALTEK_LINEIN_CONCLUSION_TH.md'

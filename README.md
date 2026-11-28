@@ -55,6 +55,8 @@ attachment is implied.
 
 Details: [Passive Line In Monitoring](docs/LINEIN_MONITOR.md).
 
+**Current after-reboot status:** Running kernel TESTSIGN is ACTIVE, staged DLL/catalog signatures verify, and the read-only driver preflight passes. **No new Windows audio driver has been installed; original Line In is not APO-processed yet.** Continue from [the current post-reboot handoff](docs/HANDOFF_POST_REBOOT_20261128_TH.md). Historical notes below were written before the reboot.
+
 ## Local Windows 10 driver test signing
 
 On the authorized test PC, the user configured BCD TESTSIGNING=Yes.

@@ -1,0 +1,138 @@
+# AuralWeaveAPO — Handoff หลังรีสตาร์ต (28 พฤศจิกายน 2026)
+
+**นี่คือสถานะล่าสุดหลังรีบูตที่ตรวจบนเครื่องจริง** เอกสาร IMPLEMENTATION_HANDOFF.md เดิมเก็บประวัติหลายช่วงและมีข้อมูลเก่าบางจุด เช่น การรอเปิด Test Mode และการไม่มีใบรับรอง อย่ายึดข้อความเก่าแทนผลตรวจล่าสุดในไฟล์นี้
+
+## เป้าหมาย
+
+Discord/OBS เลือก Line In (Realtek(R) Audio) ตัวเดิม และรับเสียงที่ผ่าน Native Filters ของ AuralWeaveAPO ใน Windows Audio Engine จริง ไม่ใช้ Virtual Audio Device ที่ต้องเปลี่ยน Input; เพิ่ม/ลบ/แก้ไขและ Enable แยกตาม Endpoint ใน WPF GUI; รักษา Realtek EFX เดิมไว้
+
+Repo: https://github.com/funggier/AuralWeaveAPO
+Local: T:\Space\Projects\ProjectsProgram\AuralWeaveAPO
+Branch: main; HEAD ก่อน Handoff: 528851dcdc23fa79337ac6916a513e9a4dd02f46
+CI HEAD ก่อน Handoff: https://github.com/funggier/AuralWeaveAPO/actions/runs/46124583512 — success
+Original AuralWeave: T:\Space\Projects\ProjectsProgram\AuralWeave (โปรเจกต์เสร็จแล้ว อย่าแก้โดยไม่จำเป็น)
+
+## ผลหลังรีสตาร์ต (ยืนยันจากเครื่อง)
+
+- Windows 10 Pro 22H2 x64 build 19045
+- LastBootUpTime: 2026-11-28 15:13:12 Asia/Bangkok
+- BCD TestSigning=Yes; Secure Boot เคยตรวจ False
+- CURRENT kernel NtQuerySystemInformation(SystemCodeIntegrityInformation 103) CodeIntegrityOptions=0x00202203: TESTSIGN 0x2 = ACTIVE
+- RunningKernelTestSigningActive=True; RebootRequiredToActivate=False
+- Audiosrv และ AudioEndpointBuilder = Running
+- Original Realtek Composite EFX {AB3B404A-B18F-4b4f-B91F-77F2DE95EB18} ยังอยู่
+- Local test cert มีและ trusted, DLL + Catalog สองชุด Authenticode=Valid
+- Driver OEM และการตั้งค่าก่อนทดลองสำรองแล้ว
+- preflight: EligibleForControlledDriverInstallAttempt=True (หมายถึง gate เบื้องต้นผ่าน ไม่ใช่รับประกันความปลอดภัยในการติดตั้ง)
+- COM-only CaptureApoRegistered=True แต่ CaptureComponentInstalled=False
+- AudioEngineDriverAssociationConfigured=False
+- ApoDllModuleLoadedInAudiodg=False
+- WindowsEngineActivationVerified=False, RealTimeProcessingConfirmed=False
+- SelectedOriginalInputCanBeProcessedNow=False
+- ProtectedAudioDGTestBypass=NOT_SET (ไม่มีการปิด Protected Audio)
+- **ยังไม่มี INF ใหม่ติดตั้งเข้ากับ Realtek หรือเสียงผ่าน APO จริง**
+
+## โปรแกรมและฟังก์ชันที่ทำแล้ว
+
+- Self-contained Desktop AuralWeaveAPO v0.2.0, Setup/Repair/Uninstaller โดย Inno Setup
+- App: C:\Program Files\AuralWeaveAPO\Settings\AuralWeaveAPO.exe
+- Existing developer COM-only DLL: C:\Program Files\AuralWeaveAPO\AuralWeaveAPO.dll (ไม่ใช่ DLL เซ็นทดสอบใน staging)
+- Native Capture/Render COM APO + Windows 10 IAudioSystemEffects2
+- Native filter chain 64 ขั้นตอน แยกค่า/ลำดับและ duplicate filters
+- Gain/Gate/EQ 3/5/7/Compressor/Limiter/RNNoise Standard
+- RNNoise ทดสอบ 192 kHz stereo; synthetic COM/DSP ผ่าน
+- WPF editor per-endpoint/Enable/Back/System Tray
+- VST2/VST3 host แยกโปรเซสสร้างและคอมไพล์ได้ แต่ realtime IPC กับ APO ยังไม่เสร็จ
+
+## อุปกรณ์เป้าหมายและ Vendor EFX
+
+Capture MMDevice:
+SWD\MMDEVAPI\{0.0.1.00000000}.{D0A27F27-8F54-4DA7-9CBB-B30667915E18}
+
+Realtek HDAUDIO\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_18491897&REV_1004
+Driver 6.0.9879.1 (oem42.inf)
+Realtek Effects Component oem43.inf (Windows 10 SoftwareComponent + legacy HKCR)
+KSCATEGORY_AUDIO {6994AD04-93EF-11D0-A3CC-00A0C9223196}
+KS Wave reference RtLineInWave_C3 (เดิมไม่มี FX\0)
+KS Topology reference RtLineInTopo_C3 มี vendor Composite EFX ดังข้างบน
+Windows DisableSysFx=0
+ก่อนหน้านี้การเปิด shared WASAPI capture พบ AUDCLNT_E_DEVICE_IN_USE; อย่า kill โปรแกรมที่กำลังใช้เสียงเพื่อแก้ขัด
+
+## ทรัพยากร Test Signing — อยู่เฉพาะเครื่อง ห้ามเผยแพร่เป็น Production
+
+Subject: CN=AuralWeaveAPO Local Test Signing
+Thumbprint: CE513673FC76EDB2A6E67A96A63554D803E4CCCF
+RSA 3072 / SHA256 / Private key NonExportable ใน LocalMachine\My
+Public cert ใน LocalMachine\Root + TrustedPublisher
+อย่า export/commit PFX หรือ private key
+
+ทดสอบและเซ็นสำเร็จแล้วใต้:
+T:\Space\Projects\ProjectsProgram\AuralWeaveAPO\build\driver\test-signed-win10\
+
+- Component\AuralWeaveAPOComponent.inf
+- Component\AuralWeaveAPO.dll — Signed Valid
+- Component\AuralWeaveAPO.cat — Signed Valid
+- RealtekSfxCandidate\AuralWeaveAPORealtekSfxCandidate.inf
+- RealtekSfxCandidate\AuralWeaveAPORealtekSfxCandidate.cat — Signed Valid
+- signing-report.json
+- AuralWeaveAPO-local-test-public.cer — public only
+
+ขั้นตอนเซ็นใน scripts\sign-test-driver-packages.ps1:
+copy DLL -> sign DLL -> Inf2Cat (hash of signed DLL) -> sign CAT -> verify
+**ลายเซ็นทดสอบใน local trust ไม่ใช่ WHQL/production และยังไม่พิสูจน์ว่า Protected AudioDG โหลด APO ได้**
+
+## INF และความเสี่ยงที่ต้องตรวจต่อ
+
+drivers\win10\AuralWeaveAPOComponent.inf:
+SoftwareComponent; legacy HKCR COM/AudioEngine registration; Inf2Cat Windows10 ผ่าน แต่ modern InfVerif /w ไม่ผ่านบางกฎ HKCR isolation. OEM Realtek oem43.inf ก็ใช้ HKCR legacy; ไม่ได้แปลว่า INF ของเราพร้อม Production.
+
+drivers\win10\AuralWeaveAPORealtekSfxCandidate.inf:
+เฉพาะ Realtek HWID, AddInterface ต่อ RtLineInWave_C3, Composite SFX append flag 0x00010008, DEFAULT/SPEECH modes; ไม่แก้ OEM Topology EFX. InfVerif + Inf2Cat ผ่าน Syntax/Signability แต่ยังไม่ทดสอบ runtime PnP/KS effects/RAW mode.
+
+drivers\win11\AuralWeaveAPOComponent.inf เป็น Win11 class เท่านั้น ไม่ใช่ของ Windows 10
+
+**สำคัญ:** ระบบลงทะเบียน COM-only CLSID เดิมอยู่แล้ว! การติดตั้ง Component INF ที่อาจลงทะเบียน CLSID เดียวกันต้องตรวจ Registry ownership / DLL path และออกแบบ Unregister/Restore ก่อน เพื่อไม่ทำให้ Windows ชี้ไปยัง DLL ที่ผิดหรือถอนออกแล้วทำเสียงหาย
+
+## Backup ที่ทำไว้
+
+build\driver\test-signed-win10\rollback-backup\
+
+- oem42\ — Export original Realtek media driver
+- oem43\ — Export original Realtek Audio Effects Component
+- linein-fxproperties-original.reg
+- realtek-linein-topology-fx-original.reg
+
+สิ่งเหล่านี้เป็น Snapshot/หลักฐานสำหรับกู้คืน ไม่ใช่ Rollback อัตโนมัติที่ผ่านการทดสอบ ห้าม reg import ทับข้อมูลใหม่อย่างไม่ตรวจสอบ
+
+## สิ่งที่ต้องทำต่อในแชตใหม่
+
+1. เปิด Repo จริงและอ่าน Handoff นี้ ตรวจ Git Status และสถานะ Windows ล่าสุดก่อนทำอะไร
+2. ตรวจ Win10 Component INF เรื่อง HKCR, Driver Store, SoftwareComponent registration; ตรวจ COM-only CLSID ownership ที่อาจชนกัน
+3. สร้างและทดสอบ install/uninstall/rollback แบบ ownership-aware ที่ log ทุกขั้น หยุดเมื่อพบ EFX OEM เปลี่ยน ไม่ลบ OEM driver
+4. ทบทวน Realtek SFX AddInterface และ KS association ให้แน่ใจว่าการติดตั้งไม่เขียนทับ EFX เดิม; เตรียมเครื่องหรืออุปกรณ์สำรองสำหรับกู้คืนหากเสียง Realtek ตัด
+5. หากผ่าน gate ด้านบนและผู้ใช้พร้อมรับผลกระทบเสียงชั่วคราว ค่อยทดลอง Stage/Install test-signed component และ extension โดยตรวจ pnp/SetupAPI ผลจริง; ไม่สั่ง restart Windows/audio แบบพลการ
+6. หลังเริ่มโหลดได้ ตรวจ audiodg module และ APOProcess callbacks, บันทึก Gain/Bypass comparison จาก Line In ตัวเดิมใน OBS/Discord; วัดเสียง, latency, dropouts; ระวัง RAW/Exclusive bypass
+7. หาก Protected Audio ไม่ยอมโหลดแม้ TESTSIGN active ให้ตรวจ ETW/CodeIntegrity logs ก่อน ไม่ปรับ DisableProtectedAudioDG แบบไม่แจ้ง
+8. หลังพิสูจน์จริงจึงรวม Driver Installer/Repair/Uninstall เข้า workflow ของ Desktop และพัฒนา VST Host realtime IPC
+
+คำสั่งตรวจ (read only) จาก Elevated PowerShell ที่ Repo:
+    .\scripts\check-running-testsigning.ps1
+    .\scripts\preflight-test-driver-install.ps1
+    .\scripts\check-audio-engine.ps1 -AsJson
+    .\scripts\register-com-only.ps1 -Action Status -AsJson
+
+คำสั่ง build/sign เมื่อมีการเปลี่ยน DLL:
+    .\scripts\build-apo.ps1
+    .\scripts\sign-test-driver-packages.ps1
+
+## สิ่งที่ห้ามอ้างว่าทำสำเร็จ
+
+- INF2CAT/InfVerif/COM synthetic test/Valid Catalog ไม่เท่ากับเสียง Line In ผ่าน APO
+- Test Mode ไม่ได้หมายความว่า protected audiodg ยอมรับ DLL ทุกตัว
+- ห้ามแตะ OEM Realtek Composite EFX แบบสุ่ม; ห้ามปิด Protected Audio หรือฆ่า audiodg เพื่อให้ดูเหมือนสำเร็จ
+- ห้าม commit private key หรือ test-signed binary ใน GitHub Releases เป็น production
+- ห้ามเปลี่ยนจากเป้าหมาย original Line In ไป Virtual Device โดยไม่ปรึกษาผู้ใช้
+
+## Success Criteria
+
+Discord/OBS เลือก original Realtek Line In; Windows loads correct capture APO; Enable และ Gain/EQ เปลี่ยน waveform ที่ app ได้รับจริง, Bypass คืนเสียงเดิม; OEM effect ไม่เสีย; Rollback ผ่าน; ไม่มี abnormal dropouts และ audio engine crash
