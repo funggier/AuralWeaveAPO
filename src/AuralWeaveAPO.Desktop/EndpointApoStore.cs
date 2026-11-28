@@ -10,7 +10,8 @@ internal enum ApoStageKind
     NoiseGate,
     Equalizer,
     Compressor,
-    Limiter
+    Limiter,
+    Rnnoise
 }
 
 internal sealed class ApoFilterSlot
@@ -32,6 +33,7 @@ internal sealed class ApoFilterSlot
     {
         ApoStageKind.NoiseGate => "Noise Gate",
         ApoStageKind.Equalizer => $"EQ ({EqBands} Band)",
+        ApoStageKind.Rnnoise => "RNNoise Standard",
         _ => Kind.ToString()
     };
 }
@@ -156,12 +158,11 @@ internal static class EndpointApoStore
 
     public static void ValidateFilters(IReadOnlyList<ApoFilterSlot> filters)
     {
-        if (filters.Count > 5) throw new ArgumentException("At most five native APO stages.");
-        var unique = new HashSet<ApoStageKind>();
+        if (filters.Count > 64) throw new ArgumentException("At most 64 native APO stages.");
         foreach (var slot in filters)
         {
-            if (!Enum.IsDefined(slot.Kind) || !unique.Add(slot.Kind))
-                throw new ArgumentException("APO currently supports one stage of each type.");
+            if (!Enum.IsDefined(slot.Kind))
+                throw new ArgumentException("Unsupported native APO filter type.");
             if (!double.IsFinite(slot.Gain) || slot.Gain is < 0 or > 4 ||
                 !double.IsFinite(slot.GateThresholdDb) || slot.GateThresholdDb is < -80 or > 0 ||
                 slot.EqBands is not (3 or 5 or 7) || slot.EqDb is null ||
@@ -178,38 +179,47 @@ internal static class EndpointApoStore
 
     private static void WriteNativeConfiguration(RegistryKey key, IReadOnlyList<ApoFilterSlot> filters)
     {
-        var gain = filters.FirstOrDefault(x => x.Kind == ApoStageKind.Gain);
-        var gate = filters.FirstOrDefault(x => x.Kind == ApoStageKind.NoiseGate);
-        var eq = filters.FirstOrDefault(x => x.Kind == ApoStageKind.Equalizer);
-        var compressor = filters.FirstOrDefault(x => x.Kind == ApoStageKind.Compressor);
-        var limiter = filters.FirstOrDefault(x => x.Kind == ApoStageKind.Limiter);
-
+        // V2: native graph accepts up to 64 separately configured filter
+        // instances, including repeat instances of the same kind. Reordering
+        // filters in the UI now changes actual DSP processing order.
         void Dword(string name, int value) => key.SetValue(name, value, RegistryValueKind.DWord);
         static int Quantize(double value) => (int)Math.Round(value, MidpointRounding.AwayFromZero);
 
-        Dword("GainPercent", gain?.Enabled == true ? Quantize(gain.Gain * 100) : 100);
-        Dword("GateEnabled", gate?.Enabled == true ? 1 : 0);
-        Dword("GateThresholdDb", Quantize(-(gate?.GateThresholdDb ?? -55)));
-        Dword("EqEnabled", eq?.Enabled == true ? 1 : 0);
-        Dword("EqBands", eq?.EqBands ?? 3);
-        for (var i = 0; i < 7; i++)
-            Dword($"EqBand{i + 1}Offset", Quantize((eq?.EqDb[i] ?? 0) + 12));
-        Dword("CompressorEnabled", compressor?.Enabled == true ? 1 : 0);
-        Dword("CompressorThresholdDb", Quantize(-(compressor?.CompressorThresholdDb ?? -18)));
-        Dword("CompressorRatioX10", Quantize((compressor?.CompressorRatio ?? 3) * 10));
-        Dword("CompressorAttackMs", Quantize(compressor?.CompressorAttackMs ?? 10));
-        Dword("CompressorReleaseMs", Quantize(compressor?.CompressorReleaseMs ?? 150));
-        Dword("CompressorMakeupDb", Quantize(compressor?.CompressorMakeupDb ?? 0));
-        Dword("LimiterEnabled", limiter?.Enabled == true ? 1 : 0);
-        Dword("LimiterCeilingDb", Quantize(-(limiter?.LimiterCeilingDb ?? -1)));
-
-        // Explicit order of up to five unique stages. Fill missing stages with
-        // the remaining disabled/default stages; DSP uses five stages only.
-        var allKinds = Enum.GetValues<ApoStageKind>();
-        var order = filters.Select(x => x.Kind)
-            .Concat(allKinds.Where(kind => filters.All(x => x.Kind != kind))).ToArray();
-        for (var i = 0; i < order.Length; i++)
-            Dword($"Stage{i}Kind", (int)order[i]);
+        // Write the schema version LAST. A newly initialized APO never reads
+        // partially written stage settings while this operation is in progress.
+        Dword("StageSchemaVersion", 0);
+        for (var i = 0; i < filters.Count; i++)
+        {
+            var slot = filters[i];
+            string Prefix(string suffix) => $"Stage{i}{suffix}";
+            Dword(Prefix("Kind"), (int)slot.Kind);
+            Dword(Prefix("Enabled"), slot.Enabled ? 1 : 0);
+            Dword(Prefix("GainPercent"), Quantize(slot.Gain * 100));
+            Dword(Prefix("GateThresholdDb"), Quantize(-slot.GateThresholdDb));
+            Dword(Prefix("EqBands"), slot.EqBands);
+            for (var band = 0; band < 7; band++)
+                Dword(Prefix($"EqBand{band + 1}Offset"), Quantize(slot.EqDb[band] + 12));
+            Dword(Prefix("CompressorThresholdDb"), Quantize(-slot.CompressorThresholdDb));
+            Dword(Prefix("CompressorRatioX10"), Quantize(slot.CompressorRatio * 10));
+            Dword(Prefix("CompressorAttackMs"), Quantize(slot.CompressorAttackMs));
+            Dword(Prefix("CompressorReleaseMs"), Quantize(slot.CompressorReleaseMs));
+            Dword(Prefix("CompressorMakeupDb"), Quantize(slot.CompressorMakeupDb));
+            Dword(Prefix("LimiterCeilingDb"), Quantize(-slot.LimiterCeilingDb));
+        }
+        // Old slot keys past the new count are not processed, but clean them
+        // up so they do not confuse manual endpoint diagnosis.
+        foreach (var name in key.GetValueNames())
+        {
+            if (!name.StartsWith("Stage", StringComparison.OrdinalIgnoreCase) ||
+                !char.IsAsciiDigit(name.Length > 5 ? name[5] : ' ')) continue;
+            var end = 5;
+            while (end < name.Length && char.IsAsciiDigit(name[end])) end++;
+            if (int.TryParse(name.AsSpan(5, end - 5), out var index) &&
+                index >= filters.Count && index < 64)
+                key.DeleteValue(name, throwOnMissingValue: false);
+        }
+        Dword("StageCount", filters.Count);
+        Dword("StageSchemaVersion", 2);
     }
 
     public static bool TryEndpointGuid(string deviceId, out string guid)

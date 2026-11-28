@@ -24,7 +24,8 @@ public partial class MainWindow : Window
         new(ApoStageKind.NoiseGate, "Noise Gate"),
         new(ApoStageKind.Equalizer, "Equalizer (3 / 5 / 7 Band)"),
         new(ApoStageKind.Compressor, "Compressor"),
-        new(ApoStageKind.Limiter, "Limiter")
+        new(ApoStageKind.Limiter, "Limiter"),
+        new(ApoStageKind.Rnnoise, "RNNoise Standard (10 ms)")
     ];
 
     private readonly FilterPresetStore _presets = new(
@@ -359,8 +360,8 @@ public partial class MainWindow : Window
     {
         if (_editing is null) return;
         var previous = (FilterChoice.SelectedItem as FilterOption)?.Kind;
-        var used = _editing.Filters.Select(x => x.Kind).ToHashSet();
-        var choices = FilterOptions.Where(x => !used.Contains(x.Kind)).ToList();
+        var choices = _editing.Filters.Count < 64
+            ? FilterOptions.ToList() : new List<FilterOption>();
         FilterChoice.ItemsSource = choices;
         FilterChoice.SelectedItem = choices.FirstOrDefault(x => x.Kind == previous) ??
                                     choices.FirstOrDefault();
@@ -370,7 +371,7 @@ public partial class MainWindow : Window
     private void AddFilterClicked(object sender, RoutedEventArgs e)
     {
         if (_editing is null || FilterChoice.SelectedItem is not FilterOption chosen) return;
-        if (_editing.Filters.Any(x => x.Kind == chosen.Kind)) return;
+        if (_editing.Filters.Count >= 64) return;
         _editing.Filters.Add(new ApoFilterSlot { Kind = chosen.Kind, Enabled = true });
         _dirty = true;
         RefreshFilterRows();
@@ -549,6 +550,13 @@ public partial class MainWindow : Window
             case ApoStageKind.Limiter:
                 Slider("Ceiling", slot.LimiterCeilingDb, -24, 0, 1, "dBFS",
                     value => slot.LimiterCeilingDb = value);
+                break;
+            case ApoStageKind.Rnnoise:
+                panel.Children.Add(Muted(
+                    "Original AuralWeave RNNoise v0.1.1 · ~10 ms frame latency. " +
+                    "Runs in-process for mono/stereo capture or render streams. " +
+                    "For more than two channels it bypasses this stage.",
+                    new Thickness(8, 5, 8, 4)));
                 break;
         }
     }

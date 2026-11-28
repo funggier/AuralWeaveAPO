@@ -10,6 +10,8 @@ on:
       - 'scripts/build-apo.ps1'
       - 'scripts/build-apo-ui.ps1'
       - 'scripts/test-tray.ps1'
+      - 'scripts/build-vst-host.ps1'
+      - 'scripts/test-apo-schema-v2.ps1'
       - 'scripts/package-desktop.ps1'
       - 'README.md'
       - 'scripts/manage-apo.ps1'
@@ -26,6 +28,9 @@ on:
       - 'docs/COM_REGISTRATION.md'
       - 'docs/DEVICE_TOGGLE.md'
       - 'docs/DESKTOP_UI.md'
+      - 'docs/FILTER_PARITY_AND_DEPLOYMENT.md'
+      - 'docs/VST_HOST.md'
+      - 'docs/IMPLEMENTATION_HANDOFF.md'
       - '.github/workflows/windows-apo.yml'
   workflow_dispatch:
 
@@ -48,6 +53,9 @@ jobs:
       - name: Build and offline COM smoke test
         run: ./scripts/build-apo.ps1
 
+      - name: Build separate VST2 VST3 probe host (no plugins executed)
+        run: ./scripts/build-vst-host.ps1
+
       - name: Validate system COM registration and clean removal (no audio endpoint attachment)
         run: |
           $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -69,7 +77,7 @@ jobs:
 
       - name: Validate PowerShell settings and installer script syntax
         run: |
-          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1', 'scripts/test-tray.ps1')) {
+          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1', 'scripts/test-tray.ps1', 'scripts/test-apo-schema-v2.ps1', 'scripts/build-vst-host.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null

@@ -28,7 +28,7 @@ Not implemented/verified yet:
 - Actual binding of a supported driver endpoint using an officially signed extension/component INF.
 - Capture/render end-to-end signal tests and latency/dropout validation.
 - Safe interoperability with all OEM endpoint enhancements.
-- Integrating the remaining RNNoise/VST filters into audiodg.exe (source is present but not connected). The APO now supports a per-endpoint permutation of the five unique native stages. EQ and compressor follow the original native AuralWeave DSP algorithms, adapted for up to 32 channels.
+- The native APO now supports up to 64 ordered, independently enabled instances (including duplicate Gain/Gate/EQ/Compressor/Limiter and RNNoise Standard copied from AuralWeave). RNNoise uses the original Xiph v0.1.1 code and adds approximately 10 ms per instance on mono/stereo streams. A separate VST2/VST3 probe executable has been built, but real-time VST host IPC and signed audio-driver association are NOT completed.
 - A production installer and automated updates.
 
 Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
@@ -50,9 +50,9 @@ and Sound Output routing cards are removed. The main screen is now:
    edited device's independent Filter Chain.
 
 Native APO supports one each of Gain, Noise Gate, EQ 3/5/7, Compressor and
-Limiter, including reordered stage execution for each endpoint. RNNoise/VST
-remain unsupported by the APO runtime for now (the original AuralWeave router
-is unchanged). Invalid/unsupported preset filters are rejected.
+Limiter and original RNNoise Standard, including 64 repeatable/reordered stages per endpoint.
+VST2/VST3 still require an isolated plugin host IPC; the original AuralWeave router
+is unchanged. Unsupported preset filters are rejected.
 
 Launch from Start Menu: **AuralWeaveAPO Settings**, or:
 
@@ -79,6 +79,29 @@ Advanced tab.
 
 See [Desktop UI, per-device Filters, tests](docs/DESKTOP_UI.md) and
 [Device toggle design](docs/DEVICE_TOGGLE.md).
+
+## Expanded original AuralWeave Filter Chain
+
+The APO now has a versioned native registry schema with up to 64 ordered,
+independent Filter instances, including duplicates. Native stages supported:
+Gain, Noise Gate, Limiter, EQ 3/5/7 Band, Compressor and built-in RNNoise
+Standard (v0.1.1). The WPF editor adds/removes/moves repeat instances and
+stores each endpoint's distinct state.
+
+The original native AuralWeave RNNoise implementation and resampler are
+compiled into the APO, not simulated. 64-slot registry round-trips, the
+native DSP graph and a COM integration test using an actual selected Windows
+capture endpoint (without opening its stream) all pass.
+
+The separate **AuralWeaveAPOVstHost.exe** uses the original native VST2/VST3
+loaders in a **different process from audiodg.exe** and refuses to execute
+third-party plugins under an elevated administrator token. It is currently a
+development probe, **not** a live audio path. Actual VST audio processing
+through the selected Windows audio endpoint is still not available; secure
+out-of-process IPC, bounded latency and driver signing/association are needed.
+
+See [Filter parity and deployment status](docs/FILTER_PARITY_AND_DEPLOYMENT.md)
+and [VST host progress](docs/VST_HOST.md).
 
 ## Windows notification area (System Tray)
 

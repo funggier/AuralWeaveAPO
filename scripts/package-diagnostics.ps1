@@ -10,6 +10,8 @@ $items=@(
  'build\apo\AuralWeaveAPO.dll',
  'build\apo\AuralWeaveAPOSmoke.exe',
  'build\apo\AuralWeaveAPODspTests.exe',
+ 'build\apo\AuralWeaveAPOGraphTests.exe',
+ 'build\apo\AuralWeaveAPOVstHost.exe',
  'build\apo\AuralWeaveAPOLiveProbe.exe',
  'build\apo\AuralWeaveAPORegisteredSmoke.exe',
  'build\apo\AuralWeaveAPOEndpointToggleTests.exe',
@@ -19,6 +21,8 @@ $items=@(
  'scripts\AuralWeaveAPO-Settings.ps1',
  'scripts\install-settings-ui.ps1',
  'scripts\test-endpoint-toggle.ps1',
+ 'scripts\test-apo-schema-v2.ps1',
+ 'scripts\build-vst-host.ps1',
  'scripts\build-apo.ps1',
  'Test-LineIn.cmd',
  'AuralWeaveAPO-Settings.cmd',
@@ -27,6 +31,10 @@ $items=@(
  'docs\OFFICIAL_DRIVER_INSTALLATION_PLAN.md',
  'docs\COM_REGISTRATION.md',
  'docs\DEVICE_TOGGLE.md',
+ 'docs\FILTER_PARITY_AND_DEPLOYMENT.md',
+ 'docs\VST_HOST.md',
+ 'third_party\vst3\LICENSE.txt',
+ 'third_party\rnnoise\COPYING',
  'LICENSE'
 )
 foreach($item in $items){

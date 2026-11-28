@@ -49,6 +49,7 @@ public partial class MainWindow
             },
             ApoStageKind.Compressor => FilterKind.Compressor,
             ApoStageKind.Limiter => FilterKind.Limiter,
+            ApoStageKind.Rnnoise => FilterKind.RnnoiseStandard,
             _ => throw new ArgumentOutOfRangeException(nameof(slot))
         };
         var parameter = slot.Kind switch
@@ -88,9 +89,10 @@ public partial class MainWindow
                     ApoStageKind.Equalizer,
                 FilterKind.Compressor => ApoStageKind.Compressor,
                 FilterKind.Limiter => ApoStageKind.Limiter,
+                FilterKind.RnnoiseStandard => ApoStageKind.Rnnoise,
                 _ => throw new InvalidOperationException(
                     $"{stage.Kind} is not yet supported by the native APO runtime. " +
-                    "Import only Gain, Noise Gate, EQ, Compressor and Limiter.")
+                    "Import only Gain, RNNoise, Noise Gate, EQ, Compressor and Limiter.")
             };
             var slot = new ApoFilterSlot
             {

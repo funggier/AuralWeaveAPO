@@ -166,7 +166,7 @@
                                         MinWidth="155" HorizontalAlignment="Right"
                                         Click="CollapseAllClicked"/>
                             </DockPanel>
-                            <TextBlock Text="Each endpoint has its own ordered Gain, Noise Gate, EQ, Compressor and Limiter settings. Up to one of each native APO stage."
+                            <TextBlock Text="Each endpoint has its own ordered Filter Chain with independent parameters. Up to 64 stages; duplicate native filters are supported."
                                        Style="{StaticResource MutedCaption}" Margin="0,0,0,12"
                                        TextWrapping="Wrap"/>
                             <StackPanel x:Name="FilterRows" Margin="0,0,0,8"/>

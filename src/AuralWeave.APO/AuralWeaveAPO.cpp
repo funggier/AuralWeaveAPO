@@ -6,6 +6,7 @@
 #include <mmdeviceapi.h>
 #include <baseaudioprocessingobject.h>
 #include "ApoDsp.hpp"
+#include "ApoFilterGraph.hpp"
 #include <atomic>
 #include <cstring>
 #include <algorithm>
@@ -95,7 +96,9 @@ auralweave::apo::DspSettings read_settings(bool capture) noexcept {
 
 
 bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes,
-                           auralweave::apo::DspSettings& settings) noexcept {
+                           auralweave::apo::DspSettings& settings,
+                           auralweave::apo::NativeFilterConfiguration& graph,
+                           bool& use_graph) noexcept {
     // System-effects initialization v2+ identifies the actual endpoint.
     // We do NOT infer an endpoint from Capture/Render direction or the system
     // default; this avoids affecting unrelated microphones and speakers.
@@ -189,10 +192,62 @@ bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes,
                             order[i]=stageKind;
                         }
                         if(validOrder)settings.stage_order=order;
+                        // Schema 2 represents the full ordered 64-slot native
+                        // graph. Read all parameters from THIS endpoint only.
+                        // The old five-stage format stays supported as fallback.
+                        if (read_dword(key,L"StageSchemaVersion",0,2)==2) {
+                            const DWORD stageCount=read_dword(key,L"StageCount",65,64);
+                            if(stageCount<=64) {
+                                bool valid=true;
+                                auralweave::apo::NativeFilterConfiguration parsed{};
+                                parsed.count=stageCount;
+                                for(DWORD i=0;i<stageCount;++i) {
+                                    wchar_t prop[80]{};
+                                    auto get=[&](const wchar_t* suffix,DWORD fallback,
+                                                 DWORD max) noexcept -> DWORD {
+                                        swprintf_s(prop,L"Stage%u%s",i,suffix);
+                                        return read_dword(key,prop,fallback,max);
+                                    };
+                                    auto& slot=parsed.slots[i];
+                                    const DWORD filterKind=get(L"Kind",99,5);
+                                    if(filterKind>5){valid=false;break;}
+                                    slot.kind=static_cast<auralweave::apo::NativeFilterKind>(filterKind);
+                                    slot.enabled=get(L"Enabled",0,1)!=0;
+                                    slot.gain=static_cast<float>(get(L"GainPercent",100,400))/100.0f;
+                                    slot.gate_threshold_db=-static_cast<float>(get(L"GateThresholdDb",55,80));
+                                    slot.eq_bands=get(L"EqBands",3,7);
+                                    if(slot.eq_bands!=3 && slot.eq_bands!=5 &&
+                                       slot.eq_bands!=7){valid=false;break;}
+                                    for(unsigned j=0;j<7;++j) {
+                                        swprintf_s(prop,L"Stage%uEqBand%uOffset",i,j+1);
+                                        slot.eq_db[j]=static_cast<float>(
+                                            read_dword(key,prop,12,24))-12.0f;
+                                    }
+                                    slot.compressor_threshold_db=-static_cast<float>(
+                                        get(L"CompressorThresholdDb",18,60));
+                                    slot.compressor_ratio=static_cast<float>(
+                                        std::max<DWORD>(10,get(L"CompressorRatioX10",30,200)))/10.0f;
+                                    slot.compressor_attack_ms=static_cast<float>(
+                                        std::max<DWORD>(1,get(L"CompressorAttackMs",10,100)));
+                                    slot.compressor_release_ms=static_cast<float>(
+                                        std::max<DWORD>(10,get(L"CompressorReleaseMs",150,1000)));
+                                    slot.compressor_makeup_db=static_cast<float>(
+                                        get(L"CompressorMakeupDb",0,24));
+                                    slot.limiter_ceiling_db=-static_cast<float>(
+                                        get(L"LimiterCeilingDb",1,24));
+                                }
+                                if(valid) {
+                                    graph=parsed;
+                                    use_graph=true;
+                                }else enabled=false;
+                            }else enabled=false;
+                        }
                         if(RegQueryValueExW(key,L"Enabled",nullptr,&kind,
                             reinterpret_cast<BYTE*>(&value),&size)==ERROR_SUCCESS &&
                             kind==REG_DWORD && size==sizeof(value) && value==1)
                             enabled=true;
+                        if(read_dword(key,L"StageSchemaVersion",0,2)==2 &&
+                           !use_graph)enabled=false;
                     }
                     RegCloseKey(key);
                 }
@@ -238,7 +293,7 @@ public:
         if (init->cbSize<sizeof(APOInitBaseStruct) || init->cbSize>bytes ||
             init->clsid!=(capture_ ? kCapture : kRender)) return E_INVALIDARG;
         settings_=read_settings(capture_);
-        processing_enabled_=read_endpoint_enabled(init,bytes,settings_);
+        processing_enabled_=read_endpoint_enabled(init,bytes,settings_,graph_settings_,use_graph_);
         m_bIsInitialized=true;
         return S_OK;
     }
@@ -262,7 +317,9 @@ public:
         // not from the Windows audio engine real-time process callback.
         const float rate=GetFramesPerSecond();
         if(!std::isfinite(rate) || rate<8000.0f || rate>384000.0f ||
-           !dsp_.Prepare(static_cast<UINT32>(rate),channels_,settings_)) {
+           !(use_graph_ ?
+               graph_.Prepare(static_cast<UINT32>(rate),channels_,graph_settings_) :
+               dsp_.Prepare(static_cast<UINT32>(rate),channels_,settings_))) {
             CBaseAudioProcessingObject::UnlockForProcess();
             return E_INVALIDARG;
         }
@@ -298,7 +355,10 @@ public:
         auto* dst=reinterpret_cast<float*>(out->pBuffer);
         const size_t samples=static_cast<size_t>(frames)*channels_;
         if (src!=dst) std::memcpy(dst,src,samples*sizeof(float));
-        if (processing_enabled_) dsp_.Process(dst,frames);
+        if (processing_enabled_) {
+            if (use_graph_) graph_.Process(dst,frames);
+            else dsp_.Process(dst,frames);
+        }
         out->u32BufferFlags=BUFFER_VALID;
     }
 protected:
@@ -318,6 +378,9 @@ private:
     UINT32 max_frames_{0};
     auralweave::apo::DspSettings settings_{};
     auralweave::apo::DspChain dsp_{};
+    auralweave::apo::NativeFilterConfiguration graph_settings_{};
+    auralweave::apo::NativeFilterGraph graph_{};
+    bool use_graph_{false};
 };
 
 class Factory final: public IClassFactory {

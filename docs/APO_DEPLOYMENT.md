@@ -16,7 +16,7 @@ Render path: applications -> Windows render endpoint FX -> physical output.
 - In-place/out-of-place float32 processing, passthrough and adjustable gain (0–400%), noise gate (-80 to 0 dBFS), 3/5/7-band EQ (-12 to +12 dB per band), multichannel-linked compressor (threshold -60 to 0 dBFS, ratio 1–20, attack 1–100 ms, release 10–1000 ms, makeup gain 0–24 dB), zero-lookahead limiter (-24 to 0 dBFS), silent-frame propagation. DSP is prepared in LockForProcess, while the real-time callback does no memory allocation, locking, or registry I/O.
 - Registry DWORD settings under HKLM\SOFTWARE\AuralWeaveAPO (Capture / Render prefixes): GainPercent, GateEnabled, GateThresholdDb, EqEnabled, EqBands, EqBand1Offset through EqBand7Offset, CompressorEnabled, CompressorThresholdDb, CompressorRatioX10, CompressorAttackMs, CompressorReleaseMs, CompressorMakeupDb, LimiterEnabled, LimiterCeilingDb. Thresholds are stored as positive absolute dB values and converted to negative dBFS in the APO. EQ band offsets use DWORD 0–24 representing gain -12..+12 dB; ratio X10 is a DWORD 10–200 representing ratio 1–20. Read only at APO initialization; new streams load updated settings.
 - COM registration exports DllRegisterServer and DllUnregisterServer. These do not bind an endpoint by themselves.
-- AuralWeave Gain, Gate, EQ and Compressor algorithms have been adapted for the APO, including multichannel-safe per-band DSP state. The old AuralWeave DSP code is still retained in the repository. Arbitrary VST/RNNoise DSP is NOT yet connected to APO processing: running third-party plugins inside audiodg.exe without proving real-time safety would be unsound.
+- AuralWeave Gain, Gate, EQ and Compressor algorithms have been adapted for the APO, including multichannel-safe per-band DSP state. The old AuralWeave DSP code is still retained in the repository. Original AuralWeave RNNoise v0.1.1 is now compiled into the native APO and has been tested in stereo. Arbitrary third-party VST plugins are NOT loaded inside audiodg.exe: that requires a safe external host and communications protocol.
 
 ## Deployment routes
 
@@ -87,7 +87,7 @@ Inspect filters without elevation:
 - [ ] Test live Render: media -> APO -> actual speaker/headphones.
 - [ ] Confirm coexisting vendor APO behavior and protected mode.
 - [x] Port and qualify Gain, Noise Gate, 3/5/7-band EQ, Compressor and Limiter core stages to the APO.
-- [ ] Port and qualify remaining filter chain (RNNoise and VST), dynamic filter reordering, per-device config and safely isolated third-party plugins.
+- [ ] Complete live APO attachment, out-of-process VST host IPC, and real-device non-silent audio verification. Original RNNoise, dynamic ordering and per-device settings are native-tested.
 - [ ] Signed official INF deployment for supported hardware, transactional product installer.
 - [ ] Tested audio recovery, release packaging, upgrade and uninstall.
 
@@ -101,7 +101,7 @@ https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processin
 The inspected Realtek Line In uses a signed third-party HDAUDIO driver and an existing Composite Endpoint Effect. Adding a different legacy EFX registry property is not guaranteed to chain effects correctly; this project's experimental installer now blocks this device. Deployment via a supported, signed hardware-specific extension INF and an interoperable effect architecture must be investigated and tested first. The GitHub build artifact is unsigned and is **not** a certified driver or a safe one-click installation for all devices.
 ## Current processing chain
 
-For each endpoint stream the native graph supports **per-device ordering** of up to five unique stages: Gain, Noise Gate, Equalizer, Compressor and Limiter, with individual enable switches. The Stage0Kind through Stage4Kind DWORD values record their exact execution order. Filter configuration is read from HKLM once during APO initialization, and prepared off the real-time callback when the engine calls LockForProcess. The APO preserves a zero-extra-buffering synchronous process model. New settings apply when the client opens a new stream. VST hosting inside the protected Windows Audio Engine is deliberately excluded pending isolation/security design.
+For each endpoint stream the native graph now supports **up to 64 ordered repeated stages**: Gain, Noise Gate, Equalizer, Compressor, Limiter, and RNNoise Standard. The StageSchemaVersion=2, StageCount, StageNKind, StageNEnabled and StageN parameter DWORDs store each independent instance. The legacy five-stage registry format remains supported. Filter configuration is read from HKLM once during APO initialization, and prepared off the real-time callback when the engine calls LockForProcess. The APO preserves a zero-extra-buffering synchronous process model. New settings apply when the client opens a new stream. VST hosting inside the protected Windows Audio Engine is deliberately excluded pending isolation/security design.
 
 ## Physical Realtek Line In Preflight
 
@@ -127,3 +127,7 @@ has associated the APO with the endpoint. See DEVICE_TOGGLE.md.
 ## New endpoint-list / editor UI
 
 See [DESKTOP_UI.md](DESKTOP_UI.md). The WPF app contains **Audio Endpoint APO** (Add, per-device Enable, Remove, Edit) and **AuralWeave APO** (per-endpoint Filter Card editor plus Back to Audio Endpoint APO). Each selected endpoint has its own settings, native stage order and preset state. Tests with two synthetic endpoint identities and actual WPF navigation verified Edit → Back → Edit the other endpoint did not share any Filter settings. Windows APO driver association remains unavailable without a signed compatible INF; the UI cannot itself enable processing in Discord yet.
+
+## November 28: 64-stage/RNNoise and VST-host work
+
+Original AuralWeave RNNoise v0.1.1 and StreamResampler were compiled into the APO. Native 64-stage graph, duplicate stages and RNNoise pass offline tests. The `AuralWeaveAPOVstHost.exe` was built from the original AuralWeave VST2/VST3 loader source and runs in a separate process, but its real-time IPC bridge is not complete and no third-party VST plugin was executed in the elevated build session. See FILTER_PARITY_AND_DEPLOYMENT.md and VST_HOST.md.

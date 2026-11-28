@@ -37,8 +37,8 @@ without navigating. Closing the program from the editor also saves.
 The editor includes Filter Cards (add, enable/disable, expand/collapse, remove,
 move up/down) with the original AuralWeave-style sliders and Filter Presets:
 Save, Load, Import and Export in the existing .awfilter format. Unsupported
-RNNoise/VST filters in imported AuralWeave presets are rejected with an error
-rather than pretending they are active.
+RNNoise Standard from imported AuralWeave presets is supported. VST and reserved
+PitchShift filters are rejected until a safely isolated VST audio path exists.
 
 Current native APO filter types:
 - Gain, 0–400%
@@ -46,12 +46,13 @@ Current native APO filter types:
 - EQ 3/5/7 Band, -12 to +12 dB per band
 - Compressor with threshold, ratio, attack, release, makeup
 - Limiter, ceiling -24 to 0 dBFS
+- Original AuralWeave RNNoise Standard, for mono/stereo, ~10 ms frame delay
 
-The APO runtime currently supports **one instance of each of these five types**
-per device, with individually selectable enable state and configurable order.
-It does not yet support arbitrary duplicate filters, RNNoise, VST hosting,
-external third-party plugins or a fully general filter graph. Those
-capabilities remain in the original AuralWeave source as reference.
+The APO runtime now supports **up to 64 independent native Filter instances**
+per endpoint. Gain, Gate, EQ, Compressor, Limiter and RNNoise Standard may
+repeat in any order, and enabled flags and parameters persist separately.
+Third-party VST2/VST3 are not yet connected to audio processing: the external
+VST host probe exists but the safe real-time IPC bridge does not.
 
 ## Persistence and privacy
 
@@ -158,3 +159,14 @@ Test on Windows 10:
 The test starts the actual desktop executable, verifies icon registration,
 minimize-to-tray, restoration, close-to-tray and restoration again, and exits
 by the same path as the tray Exit menu. No live audio capture is performed.
+
+## Native Filter Chain V2 regression
+
+All 64 ordered stage records (including an actual RNNoise entry) now persist to
+endpoint-scoped registry settings and round-trip in WPF. C++ tests exercise
+multi-stage duplication, order, bypass, 32-channel processing and original
+Xiph RNNoise on stereo buffers. A second test uses an actual VB-Audio capture
+MMDevice ID to have the registered COM APO read a temporary schema-v2
+configuration. Duplicate Gain produces 3.0x, one bypassed stage produces
+1.5x, and disabled endpoint produces 1.0x. Temporary test preferences were
+deleted. **No live WASAPI stream or audiodg.exe processing is implied.**

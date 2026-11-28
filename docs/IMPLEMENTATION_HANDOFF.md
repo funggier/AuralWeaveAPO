@@ -1,0 +1,96 @@
+# AuralWeaveAPO implementation handoff — 2026-11-28
+
+## User goal
+
+Keep the *original physical Line In / Mic / output* endpoint in Discord/OBS,
+while native AuralWeave filters process that signal via Windows Audio Engine APO.
+Use independent filters per endpoint, all original AuralWeave functionality,
+and WPF desktop with Audio Endpoint APO + Edit/Back page, notification tray.
+
+Original completed repository: T:\Space\Projects\ProjectsProgram\AuralWeave
+APO repository: T:\Space\Projects\ProjectsProgram\AuralWeaveAPO
+GitHub: funggier/AuralWeaveAPO
+
+## Repository work just completed
+
+- Native C++ APO chain refactored into ApoFilterGraph.hpp/.cpp:
+  64 independent ordered slots with duplicate native filter instances.
+- Original AuralWeave Native rnnoise_processor.cpp + audio_resampler.cpp
+  and pinned Xiph RNNoise sources linked into APO; processing tested.
+  RNNoise runs mono/stereo (10ms per stage), bypassed for 3+ channels.
+- C# EndpointApoStore stores StageSchemaVersion=2, StageCount 0-64,
+  per-slot Kind/Enabled/parameters, and supports duplicate filters.
+  APO Initialize reads this by exact MMDevice endpoint ID.
+- GUI supports original native Gain, Gate, EQ 3/5/7, Compressor,
+  Limiter, RNNoise, up to 64 in any order, plus .awfilter presets.
+- Native tests: AuralWeaveAPOGraphTests.exe, APO DSP tests, COM smoke.
+- WPF tests: headless selftest with two synthetic capture/render
+  endpoints and 64 persisted slots; they are removed automatically.
+- Critical COM integration test:
+  scripts/test-apo-schema-v2.ps1 -EndpointId
+  'SWD\MMDEVAPI\{0.0.1.00000000}.{CF50EA3A-EA10-42F4-91ED-35973D7D3BD5}'
+  Uses VB-Cable (never opens audio stream) and temporary HKLM preferences,
+  passes duplicate Gain x3, disabled slot x1.5, endpoint OFF x1,
+  and deletes temporary keys.
+- Registered COM DLL in Program Files was upgraded to current graph build
+  and smoke-tested; Realtek effect registry was unchanged.
+- Separate AuralWeaveAPOVstHost.exe built directly from original
+  AuralWeave VST2/VST3 native source. It refuses third-party plugin loads
+  from an elevated process. Only no-plugin --info and elevated-block tests
+  performed, no third-party VST processing confirmed yet.
+- New desktop ZIP and diagnostics ZIP created locally, include RNNoise
+  COPYING and VST3 SDK LICENSE.txt, plus host/docs.
+
+## IMPORTANT: Not yet usable as the original endpoint Windows APO
+
+- Current DLL only COM registered globally; real audiodg.exe activation
+  is NOT validated and no supported signed INF connects it to Realtek.
+- User's Windows 10 Realtek Line In physical driver ID:
+  HDAUDIO\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_18491897&REV_1004
+  oem42.inf; driver 6.0.9879.1; RtkRecEFX OEM composite effect.
+- Previous real Line In shared WASAPI capture was blocked by
+  AUDCLNT_E_DEVICE_IN_USE. Do not stop applications or change Exclusive
+  Mode without suitable reason.
+- Unsigned user-mode DLL cannot be treated as universally loadable in
+  protected audiodg.exe. Administrator rights alone are insufficient.
+- Microsoft-supported componentized driver setup uses per-driver
+  signed extension INF + Win10 SoftwareComponent APO component INF,
+  and Win11 AudioProcessingObject INF. Need Realtek KS topology and
+  non-destructive OEM coexistence. NO INF was force-installed.
+- External VST plugins cannot be put inside audiodg.exe safely; requires
+  isolated host and bounded no-blocking realtime IPC; not implemented.
+- Original FilterKind.PitchShift is reserved and has no working original
+  native implementation.
+- Current Windows audio output is still unmodified; do NOT claim
+  processed Line In works in Discord/OBS.
+- Existing AuralWeaveAPO tray process may be running (prior PID 11116),
+  so the updated WPF executable has NOT been installed over an active
+  process. After the user exits via System Tray > Exit AuralWeaveAPO:
+      scripts\install-settings-ui.ps1 -Action Uninstall -Confirm:$false
+      scripts\install-settings-ui.ps1 -Action Install -Confirm:$false
+  Install uses packaged build\desktop and preserves user settings.
+  The newly built WPF binary is already at build\desktop\AuralWeaveAPO.exe.
+- Original AuralWeave repository remains unchanged.
+
+## Tests / commands
+
+From AuralWeaveAPO repo:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo-ui.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-vst-host.ps1
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\package-desktop.ps1
+  .\scripts\register-com-only.ps1 -Action Status -AsJson
+  .\scripts\test-tray.ps1
+  .\build\apo\AuralWeaveAPOVstHost.exe --info
+
+## Prioritized continuation
+
+1. Review these changes and CI for x64. Confirm installed DLL hash and
+   Realtek OEM composite effect unchanged.
+2. Determine a Microsoft-supported signed per-Realtek hardware extension
+   and component INF and a suitable safe test machine.
+3. Validate audiodg LockForProcess and non-silent Line In -> Discord/OBS.
+4. Finish isolated VST2/VST3 host with bounded shared-memory IPC,
+   limited privileges, plugin state and editor synchronization.
+5. Finish production-quality installer, rollback and proper x64 portable
+   program package; do not change original AuralWeave.
