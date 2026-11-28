@@ -47,16 +47,49 @@ Tested against WDK 10.0.28000:
 - Catalog is generated but not signed; DLL is also unsigned.
 - An extension INF is NOT provided or installed, so it cannot attach audio.
 
-Windows 10 still needs its own correct component INF and a compatible
-signed Realtek-specific extension INF. A trial with the Windows 10
-SoftwareComponent setup class failed current WDK InfVerif rule 2661 for
-HKR AudioEngine registration. Official Windows driver documentation
-differentiates the setup classes by OS version. Therefore do not
-substitute the Windows 11 class onto Windows 10 without validation.
+Windows 10 uses SoftwareComponent, not AudioProcessingObject. The current
+WDK rejects HKR under SoftwareComponent and modern isolation checks also
+reject legacy HKCR; the installed Realtek oem43.inf exhibits the same
+HKCR isolation warnings. See Windows 10 prototype results below.
 
 Build unsigned prototype WITHOUT modifying Windows:
 
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-driver-component.ps1
+
+## Windows 10 prototypes (not installed)
+
+Two additional pieces have been created from inspection of the actual
+signed Realtek packages:
+
+- drivers/win10/AuralWeaveAPOComponent.inf uses the SoftwareComponent
+  setup class and Windows 10 legacy HKCR CLSID/AudioEngine registration,
+  following the installed oem43.inf Realtek Audio Effects Component.
+- drivers/win10/AuralWeaveAPORealtekExtension.inf is restricted to
+  HDAUDIO\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_18491897, adding the
+  matching APO child component only, with a separate ExtensionId.
+  **It deliberately contains no FX AddReg and cannot cause audio
+  to pass through AuralWeaveAPO.** This stage does not modify OEM FX.
+
+WDK 10.0.28000 results:
+- Both packages pass Inf2Cat /os:10_VB_X64 signability and produce
+  unsigned catalog files with no warnings.
+- The exact-Realtek extension scaffold passes InfVerif /w.
+- The Windows 10 SoftwareComponent APO INF does NOT pass current
+  InfVerif /w because it uses legacy HKCR registration rather than
+  modern HKR. **The same modern verifier rejects HKCR registration in
+  the signed Realtek oem43.inf installed on this machine.** That is
+  evidence of a version-specific validation rules conflict, NOT proof
+  that our unsigned INF is production-acceptable.
+- No package has a valid driver signature, no vendor-preserving SFX/MFX/EFX
+  association has been established, and none has been installed.
+
+Build both offline prototypes without touching Windows audio:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-win10-driver-prototypes.ps1
+
+A signed component and an OEM-compatible effect association are still
+required. The on-machine driver package must not be overwritten to
+"test" this proof of concept during active audio use.
 
 ## What is necessary for real Line In processing
 

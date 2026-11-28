@@ -15,6 +15,13 @@ $items=@(
  'build\apo\AuralWeaveAPOLiveProbe.exe',
  'build\apo\AuralWeaveAPORegisteredSmoke.exe',
  'build\apo\AuralWeaveAPOEndpointToggleTests.exe',
+ 'build\apo\AuralWeaveAPOEndpointMonitor.exe',
+ 'scripts\build-endpoint-monitor.ps1',
+ 'scripts\monitor-linein.ps1',
+ 'scripts\summarize-linein-meter.ps1',
+ 'scripts\check-audio-engine.ps1',
+ 'docs\LINEIN_MONITOR.md',
+ 'docs\DRIVER_ENGINEERING_STATUS.md',
  'scripts\manage-apo.ps1',
  'scripts\test-linein.ps1',
  'scripts\register-com-only.ps1',
@@ -72,6 +79,10 @@ AuralWeaveAPO Windows x64 diagnostics package
 ============================================
 This is NOT an installed Windows APO or signed driver package.
 It cannot transparently process Line In in Discord until properly deployed.
+
+You can run scripts/monitor-linein.ps1 to observe the endpoint's
+read-only meter and audiodg process without opening a recording stream.
+The CSV is stored locally and contains no audio sample data.
 
 You can run Test-LineIn.cmd for a READ-ONLY preflight and 2-second
 local COM audio-processing test; no audio is saved or played.

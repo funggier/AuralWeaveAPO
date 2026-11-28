@@ -32,6 +32,29 @@ attach an APO to Realtek or claim Windows Audio Engine activation.
 
 See [Installer, Repair, Uninstaller documentation](docs/INSTALLER.md).
 
+## Passive Line In signal monitor (no interruption)
+
+While using the original Realtek Line In, you can run a passive level
+monitor **without opening a new WASAPI capture stream or restarting audio**:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\monitor-linein.ps1 -Seconds 120 -IntervalMs 500
+
+It writes timestamp, endpoint peak meter (dBFS), the audio engine PID,
+Windows Audio service state and a possible-silence indicator to a CSV
+under build/diagnostics/. It does NOT record raw audio, verify sound quality,
+claim a glitch from a silent meter reading or alter the audio device.
+
+To summarize a monitoring session:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\summarize-linein-meter.ps1 -AsJson
+
+The initial 18-second run on the Realtek Line In observed 35 valid meter
+samples, -26.39 to -13.29 dBFS, no audiodg PID changes, and no meter
+silence lasting the configured duration. No actual APO signal-path
+attachment is implied.
+
+Details: [Passive Line In Monitoring](docs/LINEIN_MONITOR.md).
+
 ## Windows Audio Engine status (driver deployment)
 
 The native APO now implements IAudioSystemEffects2 for Windows 10

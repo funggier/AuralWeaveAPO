@@ -9,6 +9,10 @@ on:
       - 'src/AuralWeaveAPO.Desktop/**'
       - 'src/AuralWeave.Core/**'
       - 'scripts/build-apo.ps1'
+      - 'scripts/build-endpoint-monitor.ps1'
+      - 'scripts/monitor-linein.ps1'
+      - 'scripts/summarize-linein-meter.ps1'
+      - 'scripts/build-win10-driver-prototypes.ps1'
       - 'scripts/build-driver-component.ps1'
       - 'scripts/check-audio-engine.ps1'
       - 'scripts/build-apo-ui.ps1'
@@ -39,6 +43,7 @@ on:
       - 'docs/IMPLEMENTATION_HANDOFF.md'
       - 'docs/INSTALLER.md'
       - 'docs/DRIVER_ENGINEERING_STATUS.md'
+      - 'docs/LINEIN_MONITOR.md'
       - 'docs/RELEASE_NOTES_0.2.0.md'
       - '.github/workflows/windows-apo.yml'
   workflow_dispatch:
@@ -61,6 +66,9 @@ jobs:
 
       - name: Build and offline COM smoke test
         run: ./scripts/build-apo.ps1
+
+      - name: Build passive Line In monitor (does not open audio)
+        run: ./scripts/build-endpoint-monitor.ps1
 
       - name: Build separate VST2 VST3 probe host (no plugins executed)
         run: ./scripts/build-vst-host.ps1
@@ -86,7 +94,7 @@ jobs:
 
       - name: Validate PowerShell settings and installer script syntax
         run: |
-          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1', 'scripts/test-tray.ps1', 'scripts/test-apo-schema-v2.ps1', 'scripts/build-vst-host.ps1', 'scripts/build-driver-component.ps1', 'scripts/check-audio-engine.ps1')) {
+          foreach ($file in @('scripts/AuralWeaveAPO-Settings.ps1', 'scripts/install-settings-ui.ps1', 'scripts/test-endpoint-toggle.ps1', 'scripts/test-tray.ps1', 'scripts/test-apo-schema-v2.ps1', 'scripts/build-vst-host.ps1', 'scripts/build-driver-component.ps1', 'scripts/check-audio-engine.ps1', 'scripts/build-endpoint-monitor.ps1', 'scripts/monitor-linein.ps1', 'scripts/summarize-linein-meter.ps1', 'scripts/build-win10-driver-prototypes.ps1')) {
             $tokens = $null
             $errors = $null
             [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$tokens, [ref]$errors) | Out-Null

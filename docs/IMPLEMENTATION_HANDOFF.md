@@ -155,3 +155,42 @@ From AuralWeaveAPO repo:
 - Next required: Realtek-compatible signed per-interface extension INF,
   valid Windows 10 APO component INF, code-signing, safe spare-device
   validation and runtime audiodg verification. Do NOT overwrite OEM EFX.
+
+## 2026-11-28: Active-audio-safe development pass
+
+User currently has the original Realtek Line In in use and is
+listening for sound interruptions. DO NOT stop/restart Audiosrv,
+AudioEndpointBuilder, audiodg.exe, Realtek drivers, OBS/Discord or
+the running AuralWeaveAPO UI unless explicitly authorized.
+
+- Existing audio service stable, audiodg.exe PID 7164, app PID 17880
+  while beginning this pass.
+- Inspected actual signed Realtek oem43.inf (Realtek Audio Effects
+  Component): Windows 10 SoftwareComponent and HKCR APO registration.
+- New Windows 10 APO component INF source matching this legacy approach;
+  staged and passed Inf2Cat /os:10_VB_X64 with no warnings.
+- Modern WDK InfVerif /w flags HKCR under SoftwareComponent, including
+  in the already-installed Realtek oem43.inf. Do NOT misreport current
+  verifier as passing for our Win10 APO component.
+- Device-specific Realtek 0897 Extension INF scaffold with
+  AddComponent only; passes modern InfVerif /w + Inf2Cat for Windows 10.
+  NOT a working audio effect (no vendor-preserving Fx association).
+- Both Win10 catalogs unsigned and never installed.
+  Build script: scripts/build-win10-driver-prototypes.ps1.
+- Implemented passive native IAudioMeterInformation observer plus
+  audiodg PID/Audiosrv read-only status. No audio streams acquired.
+  Runs from scripts/monitor-linein.ps1, compiles via
+  scripts/build-endpoint-monitor.ps1.
+- Completed 18-second meter observation while user had Line In open:
+  35 valid samples, -26.39 to -13.29 dBFS, audiodg PID unchanged,
+  Windows Audio service running, no >=2 sec low signal. CSV stored
+  build/diagnostics/linein-meter-20261128-141529-336.csv.
+- Summarizer scripts/summarize-linein-meter.ps1 and
+  docs/LINEIN_MONITOR.md added.
+- The read-only engine-status script now checks audiodg.exe modules:
+  AuralWeaveAPO.dll NOT loaded in audiodg.exe. COM-only registration
+  still exists, but no effect association.
+- No Windows audio device, protection, driver settings, or app UI
+  process changed during this pass. Do not install prototype INF.
+- Remaining real activation requires a signed device-associated APO
+  extension/component pair and validated Realtek CompositeFX coexistence.

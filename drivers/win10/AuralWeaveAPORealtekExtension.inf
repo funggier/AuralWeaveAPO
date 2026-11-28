@@ -1,0 +1,41 @@
+; Windows 10 Realtek 0897 extension-INF scaffold for OFFLINE VALIDATION.
+; IMPORTANT: THIS PROTOTYPE DOES NOT ATTACH AN APO TO LINE IN.
+; It adds a child component only. Do not install on an active audio device.
+; A correct OEM-preserving audio effects association is still required.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+Provider    = %Provider%
+ExtensionId = {426A1764-7DF6-4264-BC68-96151127BE4A}
+DriverVer   = 11/28/2026,0.2.2.0
+CatalogFile = AuralWeaveAPORealtekExtension.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%Provider% = Models,NTamd64.10.0...16299
+
+[Models.NTamd64.10.0...16299]
+; Target ONLY the exact system-specific Realtek subsystem hardware ID.
+; Not a universal HDAUDIO or generic Realtek extension.
+%DeviceDesc% = DeviceExtension_Install,HDAUDIO\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_18491897
+
+[DeviceExtension_Install.NT]
+
+[DeviceExtension_Install.NT.Components]
+AddComponent = AuralWeaveAPO,,Apo_AddComponent
+
+[Apo_AddComponent]
+ComponentIDs = VEN_AURA&CID_AWAPO
+Description = %ApoComponentDesc%
+
+[Strings]
+Provider="AuralWeave"
+DeviceDesc="AuralWeaveAPO Realtek 0897 component association (inactive prototype)"
+ApoComponentDesc="AuralWeaveAPO audio processing component"
+
+; NOT INCLUDED: the per-audio-interface FX stream/mode/endpoint AddReg
+; necessary for Windows to create an APO signal path. The real Line In
+; already has a Realtek Composite EFX. Its PKEY_CompositeFX must NOT be
+; overwritten or replaced by an unrelated value. This deliberately
+; incomplete INF is for structure/signability validation only, NOT INSTALL.

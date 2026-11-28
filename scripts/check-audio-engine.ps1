@@ -20,6 +20,21 @@ $producerName='AuralWeaveAPO'
 $cert=@(Get-ChildItem Cert:\CurrentUser\My,Cert:\LocalMachine\My -ErrorAction SilentlyContinue |
  Where-Object {$_.HasPrivateKey -and @($_.EnhancedKeyUsageList|Where-Object{
   $_.FriendlyName -eq 'Code Signing'}).Count -gt 0})
+# Read-only verification of loaded modules in the CURRENT Windows audio
+# engine process. This is not a substitute for confirmed APOProcess callbacks.
+$engineProcesses=@(Get-Process -Name audiodg -ErrorAction SilentlyContinue)
+$audiodgPids=@($engineProcesses|ForEach-Object{$_.Id})
+$moduleInspectionAvailable=$true
+$apoModuleFound=$false
+foreach($audioProcess in $engineProcesses){
+ try{
+  $installed=@($audioProcess.Modules|Where-Object{
+   $_.ModuleName -ieq 'AuralWeaveAPO.dll'})
+  if($installed.Count -gt 0){$apoModuleFound=$true}
+ }catch{
+  $moduleInspectionAvailable=$false
+ }
+}
 $activationVerified=$false
 $ready=($deviceAttached -and $codeSigned -and ($components.Count -gt 0) -and $activationVerified)
 $report=[ordered]@{
@@ -30,6 +45,9 @@ $report=[ordered]@{
  DriverVersion=$line.DriverVersion
  RealtekCompositeEffects=@($line.CompositeEndpointEffects)
  CaptureComRegistered=[bool]$registration.CaptureApoRegistered
+ AudiodgProcessIds=$audiodgPids
+ AudiodgModuleInspectionAvailable=$moduleInspectionAvailable
+ ApoDllModuleLoadedInAudiodg=$apoModuleFound
  CaptureComponentInstalled=($components.Count -gt 0)
  CaptureApoDllSigned=$codeSigned
  EligibleSigningCertificateFound=($cert.Count -gt 0)
@@ -37,7 +55,7 @@ $report=[ordered]@{
  WindowsEngineActivationVerified=$activationVerified
  RealTimeProcessingConfirmed=$false
  SelectedOriginalInputCanBeProcessedNow=$ready
- Status='NOT_ACTIVE: APO COM registration and offline DSP tests do not attach the DLL to Line In. Signed device-specific extension/component driver and audio-engine verification are still required.'
+ Status='NOT_ACTIVE: Realtek Line In is not associated with a verified signed AuralWeaveAPO driver. A loaded DLL module alone would not prove APOProcess for this endpoint.'
  Warnings=@('Do not replace Realtek composite effects. Do not disable protected audio or driver signature enforcement.',
  'Shared Line In diagnostic previously returned AUDCLNT_E_DEVICE_IN_USE while another application was using the capture endpoint.')
 }
