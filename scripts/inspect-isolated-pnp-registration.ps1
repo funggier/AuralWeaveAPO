@@ -12,8 +12,8 @@ param([switch]$AsJson,[string]$ReportPath)
 $ErrorActionPreference='Stop'
 $repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $hwid='ROOT\AURALWEAVEAPO_PNP_LAB_20261128'
-$clsids=@('{E47AA197-5291-473D-985C-9221E4AA6381}',
-          '{4D805E1C-63A6-4E5C-A736-FAB66F339491}')
+$clsids=@('{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}',
+          '{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}')
 $devices=@()
 foreach($d in @(Get-PnpDevice -Class AudioProcessingObject -ErrorAction SilentlyContinue)){
  try{
@@ -32,6 +32,13 @@ $keyPath='HKLM:\SYSTEM\CurrentControlSet\Control\Class\'+$driverName
 $original=(& (Join-Path $PSScriptRoot 'audit-win10-apo-deployment.ps1') -AsJson)|ConvertFrom-Json
 $captures=@()
 $allValid=$true
+$legacy=@('{E47AA197-5291-473D-985C-9221E4AA6381}',
+          '{4D805E1C-63A6-4E5C-A736-FAB66F339491}')
+foreach($oldClass in $legacy){
+ if(Test-Path -LiteralPath (Join-Path $keyPath ('Classes\CLSID\'+$oldClass))){
+   throw 'Isolated PnP class incorrectly registered a legacy global CLSID'
+ }
+}
 $sourceDll=Join-Path $repo 'build\driver\test-signed-win10-isolated\PnpLab\AuralWeaveAPO.dll'
 $originalHash=(Get-FileHash -LiteralPath $sourceDll -Algorithm SHA256).Hash
 foreach($clsid in $clsids){

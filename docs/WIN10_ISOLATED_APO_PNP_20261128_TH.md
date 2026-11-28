@@ -1,5 +1,17 @@
 # AuralWeaveAPO — Windows 10 isolated APO / PnP lab (2026-11-28)
 
+> **อัปเดตล่าสุด 15:56:** ช่วงผลก่อนหน้าในเอกสารนี้มี CLSID/Hash ของ DLL
+> รุ่นเก่าจาก PnP lab แรก ให้ถือว่าเป็นประวัติการทดสอบเท่านั้น.
+> ปัจจุบัน isolated Capture `{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}`,
+> Render `{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}`,
+> signed DLL SHA256 `E48D77B61B1507A644E023578D578C8A96A8F59DA0EC816B4C39FBB782ABAC45`;
+> ผ่าน PnP ROOT HKR re-install/rollback และ 12/12 after-rollback,
+> 33/33 safety regression. มี Runtime Probe เพิ่มแล้วแต่ **audiodg
+> ไม่ได้โหลด APO**. ดู [WIN10_APO_RUNTIME_PROBE_20261128_TH.md](WIN10_APO_RUNTIME_PROBE_20261128_TH.md)
+> สำหรับความคืบหน้าล่าสุดและข้อจำกัด Realtek live binding.
+
+---
+
 ## ขอบเขตและผลลัพธ์ที่ยืนยันได้
 
 ทำงานบน Windows 10 Pro 22H2 build 19045 x64, kernel TESTSIGNING ACTIVE.

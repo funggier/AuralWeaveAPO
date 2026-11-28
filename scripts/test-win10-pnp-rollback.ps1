@@ -38,6 +38,9 @@ $cases=[ordered]@{
  PnPLabUsedOwnedPublishedInf=($hkr.PublishedDriver -match '^oem[0-9]+\.inf$')
  RealPnPDeviceHKRAndAudioEngineRegistered=($hkr.DeviceScopedCOMAndDllValid -and
    $found.Count -eq 2 -and @($found|Where-Object{-not $_.ClassRegistrationVerified}).Count -eq 0)
+ NewIsolatedClsidsRecorded=('{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}' -in @($found.CLSID) -and
+   '{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}' -in @($found.CLSID) -and
+   '{E47AA197-5291-473D-985C-9221E4AA6381}' -notin @($found.CLSID))
  BothHKRClassesReferencedSignedDriverStoreDLL=(@($found|Where-Object {
    $_.Authenticode -eq 'Valid' -and $_.Sha256 -eq $expectedHash -and
    $_.InprocServerPath -like '*\DriverStore\FileRepository\*\AuralWeaveAPO.dll'

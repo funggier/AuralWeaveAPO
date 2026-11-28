@@ -9,6 +9,7 @@
 #include <baseaudioprocessingobject.h>
 #include "ApoDsp.hpp"
 #include "ApoFilterGraph.hpp"
+#include "ApoRuntimeProbe.hpp"
 #include <atomic>
 #include <cstring>
 #include <algorithm>
@@ -20,6 +21,9 @@
 namespace {
 constexpr CLSID kCapture = {0xe47aa197,0x5291,0x473d,{0x98,0x5c,0x92,0x21,0xe4,0xaa,0x63,0x81}};
 constexpr CLSID kRender = {0x4d805e1c,0x63a6,0x4e5c,{0xa7,0x36,0xfa,0xb6,0x6f,0x33,0x94,0x91}};
+// Device-relative HKR COM classes MUST use new CLSIDs, never the global HKCR ones.
+constexpr CLSID kCaptureIsolated = {0xace16894,0x1ff3,0x42b3,{0x88,0xc2,0xc0,0x6b,0xcb,0x64,0xa4,0x4b}};
+constexpr CLSID kRenderIsolated = {0x6a4f36ac,0x3383,0x408d,{0x9c,0xe4,0x53,0xb6,0xc3,0x50,0xc8,0xaf}};
 const APO_REG_PROPERTIES kCaptureProperties = {
     kCapture, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
     L"AuralWeaveAPO Capture", L"AuralWeave MIT",
@@ -28,6 +32,18 @@ const APO_REG_PROPERTIES kCaptureProperties = {
 const APO_REG_PROPERTIES kRenderProperties = {
     kRender, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
     L"AuralWeaveAPO Render", L"AuralWeave MIT",
+    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioProcessingObject)}
+};
+// The original two classes remain COM-only compatible. The HKR classes
+// are supplied solely by the component INF; regsvr32 never registers them.
+const APO_REG_PROPERTIES kCaptureIsolatedProperties = {
+    kCaptureIsolated, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
+    L"AuralWeaveAPO Capture (HKR)", L"AuralWeave MIT",
+    1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioProcessingObject)}
+};
+const APO_REG_PROPERTIES kRenderIsolatedProperties = {
+    kRenderIsolated, static_cast<APO_FLAG>(APO_FLAG_DEFAULT | APO_FLAG_INPLACE),
+    L"AuralWeaveAPO Render (HKR)", L"AuralWeave MIT",
     1,0,1,1,1,1,0xffffffffU,1,{__uuidof(IAudioProcessingObject)}
 };
 std::atomic<ULONG> gInstances{0};
@@ -262,9 +278,11 @@ bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes,
 
 class EndpointApo final: public CBaseAudioProcessingObject, public IAudioSystemEffects2 {
 public:
-    explicit EndpointApo(bool capture):
-        CBaseAudioProcessingObject(capture ? &kCaptureProperties : &kRenderProperties),
-        capture_(capture) { ++gInstances; }
+    explicit EndpointApo(bool capture,bool isolated):
+        CBaseAudioProcessingObject(capture ?
+            (isolated ? &kCaptureIsolatedProperties : &kCaptureProperties) :
+            (isolated ? &kRenderIsolatedProperties : &kRenderProperties)),
+        capture_(capture), isolated_(isolated) { ++gInstances; }
     ~EndpointApo() override { --gInstances; }
 
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
@@ -341,10 +359,14 @@ public:
         if (!data || bytes<sizeof(APOInitBaseStruct)) return E_INVALIDARG;
         const auto* init=reinterpret_cast<const APOInitBaseStruct*>(data);
         if (init->cbSize<sizeof(APOInitBaseStruct) || init->cbSize>bytes ||
-            init->clsid!=(capture_ ? kCapture : kRender)) return E_INVALIDARG;
+            init->clsid!=(capture_ ? (isolated_ ? kCaptureIsolated : kCapture) :
+                                  (isolated_ ? kRenderIsolated : kRender)))
+            return E_INVALIDARG;
         settings_=read_settings(capture_);
         processing_enabled_=read_endpoint_enabled(init,bytes,settings_,graph_settings_,use_graph_);
         m_bIsInitialized=true;
+        if(isolated_ && capture_)
+            auralweave::apo::runtime_probe::initialize();
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE IsInputFormatSupported(IAudioMediaType* output,
@@ -375,6 +397,8 @@ public:
         }
         max_frames_=std::min(inputs[0]->u32MaxFrameCount,
                              outputs[0]->u32MaxFrameCount);
+        if(isolated_ && capture_)
+            auralweave::apo::runtime_probe::locked();
         return S_OK;
     }
     HRESULT STDMETHODCALLTYPE UnlockForProcess() override {
@@ -390,6 +414,10 @@ public:
         const auto* in=inputs[0];
         auto* out=outputs[0];
         const UINT32 frames=in->u32ValidFrameCount;
+        if(isolated_ && capture_)
+            auralweave::apo::runtime_probe::processed(frames,
+                in->u32BufferFlags==BUFFER_VALID && in->pBuffer && out->pBuffer &&
+                channels_!=0 && max_frames_!=0 && frames<=max_frames_);
         out->u32ValidFrameCount=frames;
         if (in->u32BufferFlags!=BUFFER_VALID) {
             out->u32BufferFlags=in->u32BufferFlags;
@@ -423,6 +451,7 @@ protected:
 private:
     std::atomic<ULONG> refs_{1};
     bool capture_;
+    bool isolated_;
     bool processing_enabled_{false};
     UINT32 channels_{0};
     UINT32 max_frames_{0};
@@ -435,7 +464,7 @@ private:
 
 class Factory final: public IClassFactory {
 public:
-    explicit Factory(bool capture):capture_(capture) { ++gInstances; }
+    explicit Factory(bool capture,bool isolated):capture_(capture),isolated_(isolated) { ++gInstances; }
     ~Factory() { --gInstances; }
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void** out) override {
         if (!out) return E_POINTER;
@@ -455,7 +484,7 @@ public:
         if (!out) return E_POINTER;
         *out=nullptr;
         if (outer) return CLASS_E_NOAGGREGATION;
-        auto* instance=new(std::nothrow) EndpointApo(capture_);
+        auto* instance=new(std::nothrow) EndpointApo(capture_,isolated_);
         if (!instance) return E_OUTOFMEMORY;
         const HRESULT result=instance->QueryInterface(iid,out);
         instance->Release();
@@ -469,13 +498,18 @@ public:
 private:
     std::atomic<ULONG> refs_{1};
     bool capture_;
+    bool isolated_;
 };
 }
 extern "C" HRESULT __stdcall DllGetClassObject(REFCLSID clsid,REFIID iid,void** out) {
     if (!out) return E_POINTER;
     *out=nullptr;
-    if (clsid!=kCapture && clsid!=kRender) return CLASS_E_CLASSNOTAVAILABLE;
-    auto* factory=new(std::nothrow) Factory(clsid==kCapture);
+    if (clsid!=kCapture && clsid!=kRender &&
+        clsid!=kCaptureIsolated && clsid!=kRenderIsolated)
+        return CLASS_E_CLASSNOTAVAILABLE;
+    auto* factory=new(std::nothrow) Factory(
+        clsid==kCapture || clsid==kCaptureIsolated,
+        clsid==kCaptureIsolated || clsid==kRenderIsolated);
     if (!factory) return E_OUTOFMEMORY;
     const HRESULT result=factory->QueryInterface(iid,out);
     factory->Release();

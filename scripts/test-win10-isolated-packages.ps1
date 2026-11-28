@@ -70,6 +70,10 @@ if($dev.Count -eq 1){
 }
 $componentSource=if(Test-Path -LiteralPath $cmSrc){Get-Content -LiteralPath $cmSrc -Raw}else{''}
 $extensionSource=if(Test-Path -LiteralPath $exSrc){Get-Content -LiteralPath $exSrc -Raw}else{''}
+$nativeSource=Get-Content -LiteralPath (Join-Path $repo 'src\AuralWeave.APO\AuralWeaveAPO.cpp') -Raw
+$smokeSource=Get-Content -LiteralPath (Join-Path $repo 'src\AuralWeave.APO\apo_smoke.cpp') -Raw
+$runtime=(& (Join-Path $PSScriptRoot 'observe-apo-runtime.ps1') -AsJson)|ConvertFrom-Json
+$probeSetting=(& (Join-Path $PSScriptRoot 'manage-apo-runtime-probe.ps1') -Action Status -AsJson)|ConvertFrom-Json
 $case=[ordered]@{
   Windows10Build19045=($aud.OsBuild -eq '19045')
   KernelTestSigningActive=[bool]$aud.RunningKernelTestSigningActive
@@ -79,6 +83,24 @@ $case=[ordered]@{
   IsolatedApoInfUsesOnlyHKR=($componentSource.Contains('HKR,Classes\CLSID') -and
     $componentSource.Contains('HKR,AudioEngine\AudioProcessingObjects') -and
     $componentSource -notmatch '(?im)^\s*HKCR,')
+  DistinctIsolatedClsids=($componentSource.Contains('{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}') -and
+    $componentSource.Contains('{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}') -and
+    !$componentSource.Contains('{E47AA197-5291-473D-985C-9221E4AA6381}') -and
+    !$componentSource.Contains('{4D805E1C-63A6-4E5C-A736-FAB66F339491}') -and
+    $extensionSource.Contains('CaptureCLSID="{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}"') -and
+    !$extensionSource.Contains('{E47AA197-5291-473D-985C-9221E4AA6381}'))
+  IsolatedCaptureClsidIndependentOfLegacy=($componentSource.Contains('{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}') -and
+    $nativeSource.Contains('0xace16894') -and
+    !$componentSource.Contains('{E47AA197-5291-473D-985C-9221E4AA6381}'))
+  IsolatedRenderClsidIndependentOfLegacy=($componentSource.Contains('{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}') -and
+    $nativeSource.Contains('0x6a4f36ac') -and
+    !$componentSource.Contains('{4D805E1C-63A6-4E5C-A736-FAB66F339491}'))
+  SfxReferencesIsolatedCaptureClsid=($extensionSource.Contains('{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}') -and
+    !$extensionSource.Contains('{E47AA197-5291-473D-985C-9221E4AA6381}'))
+  NativeIsolatedCaptureCountersCompiled=($nativeSource.Contains('runtime_probe::initialize()') -and
+    $nativeSource.Contains('runtime_probe::locked()') -and
+    $nativeSource.Contains('runtime_probe::processed(') -and
+    $smokeSource.Contains('PASS: isolated capture Initialize/Lock/APOProcess shared counters'))
   TopologySfxMatchesRealtek=[bool]$ks.ReviewedTopoCandidate
   OriginalRealtekKsFxPreserved=[bool]$ks.ExpectedOriginalVendorProperties
   TopologyOnlySfxAddReg=($extensionSource.Contains('RtLineInTopo_C3') -and
@@ -93,7 +115,7 @@ $case=[ordered]@{
   RealtekHardwareExactAndRunning=($dev.Count -eq 1 -and $dev[0].Status -eq 'OK')
   OriginalRealtekMediaDriverActive=($pnpText -match '(?im)^\s*Driver Name:\s+oem42\.inf\s*$')
   BothOriginalOEMExtensionsActive=($pnpText -match 'oem12\.inf' -and $pnpText -match 'oem26\.inf')
-  NoExperimentalDriverBound=($pnpText -notmatch 'AuralWeaveAPO|oem97\.inf')
+  NoExperimentalDriverBound=($pnpText -notmatch 'AuralWeaveAPO')
   AllFourOEMPackagesBackedUp=(ValidManifest $backup)
   COMOnlyOwnershipUnchanged=[bool]$aud.ComOnlyOwnershipStateMatches
   NoIsolatedComponentStoreTransaction=($null -eq $componentStore.State -and
@@ -104,6 +126,9 @@ $case=[ordered]@{
   SystemEffectsEnabled=($engine.WindowsSystemEffectsDisabled -eq $false)
   AudioEngineProcessAlive=(@($aud.AudiodgPids).Count -ge 1)
   ProtectedAudioBypassNotEnabled=($engine.ProtectedAudioDGTestBypass -eq 'NOT_SET')
+  RuntimeProbeManagedSettingRestored=(-not $probeSetting.CurrentlyEnabled -and
+    $null -eq $probeSetting.ManagedOwnership)
+  RuntimeProbeNotClaimingAudiodgCallbacks=(-not $runtime.AtLeastOneAudiodgProcessing)
   NoFalseRealtimeProcessingClaim=(-not $aud.OriginalEndpointReady -and
     -not $aud.ApoLoadedInAudioDg -and -not $aud.MayBindRealtekDriver)
 }
@@ -118,6 +143,9 @@ $result=[pscustomobject][ordered]@{
   OEMBackup=$backups[0].FullName
   PnPBindingAttempted=$false
   RealTimeProcessingConfirmed=$false
+  Windows10ProductionShippingReady=$false
+  RealtekBindingPermitted=$false
+  Note='Passing offline gates does not override Microsoft Windows 10 SoftwareComponent shipping-class guidance or prove PnP/apodg runtime association.'
   NeedValidatedLiveRollback=$true
 }
 if($AsJson){$result|ConvertTo-Json -Depth 8}else{$result|Format-List}

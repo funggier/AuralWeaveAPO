@@ -1,5 +1,50 @@
 # AuralWeaveAPO — Handoff หลังรีสตาร์ต (28 พฤศจิกายน 2026)
 
+## UPDATE 15:56 — HKR isolated CLSIDs + Native Runtime Probe
+
+**อ่าน [WIN10_APO_RUNTIME_PROBE_20261128_TH.md](WIN10_APO_RUNTIME_PROBE_20261128_TH.md) ก่อนดำเนินงานต่อ**.
+สถานะต่อจาก commit `21aa726`:
+
+- Native DLL รองรับ 4 CLSID: legacy Capture/Render เดิม +
+  isolated Capture `{ACE16894-1FF3-42B3-88C2-C06BCB64A44B}`,
+  isolated Render `{6A4F36AC-3383-408D-9CE4-53B6C350C8AF}`.
+  สอง isolated ไม่ลงทะเบียน global HKCR (COM-only เดิมคงอยู่).
+- INF ใหม่ HKR และ Topology SFX อ้าง isolated CLSID; signed DLL รุ่นล่าสุด
+  SHA256 `E48D77B61B1507A644E023578D578C8A96A8F59DA0EC816B4C39FBB782ABAC45`.
+  InfVerif /w /u /h และ native DSP/COM smoke ผ่าน.
+- เพิ่ม opt-in memory-only Runtime Probe ใน C++ สำหรับ isolated Capture:
+  Initialize/LockForProcess/APOProcess/frames; synthetic counters test ผ่าน;
+  มี `scripts/observe-apo-runtime.ps1` และ
+  `scripts/manage-apo-runtime-probe.ps1`. Diagnostic Registry toggle
+  ปัจจุบัน **ปิดและคืนค่าเดิม**.
+- PnP ROOT lab signed DLL+HKR new CLSIDs พิสูจน์จริงใน Windows:
+  `ROOT\AUDIOPROCESSINGOBJECT\0000`, `oem97.inf`, device-relative
+  HKR Capture/Render และ signed Driver Store DLL hash ตรง.
+  จากนั้น **Rollback ROOT device + oem97.inf สำเร็จ**;
+  Regression หลัง rollback **12/12 PASS**.
+  Safety offline/packaging regression **34/34 PASS**.
+- Original Realtek EFX, OEM, COM-only, Protected Audio และ audiodg PID
+  `3792` ยังเหมือนเดิม. `audiodg.exe` **ยังไม่ได้โหลด** AuralWeaveAPO,
+  **ยังไม่มี audio stream processing proof** หรือ Discord/OBS waveform.
+- Windows 10 shipping class guidance `SoftwareComponent` แตกต่างจาก
+  isolated `AudioProcessingObject` ที่ผ่าน WDK/PnP ROOT; ยังต้องพิสูจน์
+  OEM-specific binding/compatibility และ real-device rollback ก่อน install.
+- ห้ามทดสอบ SFX `/install` บน physical Realtek ขณะยังไม่มี live
+  audio health check กับ rollback ที่พิสูจน์ได้; ห้ามปิด Protected Audio.
+- เพิ่ม read-only physical Realtek evidence:
+  `scripts/prove-realtek-apo-processing.ps1` ตรวจ original Line In,
+  driver/extension + audiodg counter deltas; และ
+  `scripts/plan-realtek-live-activation.ps1` บันทึก OEM backups,
+  PnP binding baseline, SetupAPI cursor, signed package hashes.
+  ทดสอบผ่านกับ Windows จริงแล้ว โดย
+  `BaselineReadyForControlledTestDesign=true`,
+  **`CanBindRealtekAutomatically=false`**,
+  `AudiodgActualAPOProcessObserved=false`. รายงาน local ใน
+  `build/driver/realtek-apo-process-baseline.json` และ
+  `build/driver/realtek-activation-readonly-plan.json`.
+
+---
+
 ## UPDATE — Windows 10 AudioProcessingObject-class INF และ PnP ROOT Lab (15:38–15:50)
 
 อ่านรายละเอียดผลทดลอง **[WIN10_ISOLATED_APO_PNP_20261128_TH.md](WIN10_ISOLATED_APO_PNP_20261128_TH.md)**
