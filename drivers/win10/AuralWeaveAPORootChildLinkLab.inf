@@ -1,0 +1,32 @@
+; Synthetic ROOT-only parent extension to test Windows AddComponent APO child.
+; NO REALTEK/HDAUDIO HARDWARE MATCH. Lab-only, never release.
+; A root-enumerated non-audio APO class test device serves as parent.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+Provider    = %Provider%
+ExtensionId = {728035A3-7F47-4F7F-98B4-D4DAA3190861}
+DriverVer   = 11/28/2026,0.4.1.0
+CatalogFile = AuralWeaveAPORootChildLinkLab.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%Provider%=Models,NTamd64.10.0...19045
+
+[Models.NTamd64.10.0...19045]
+%DeviceDesc%=LabRoot_Install,ROOT\AURALWEAVEAPO_PNP_LAB_20261128
+
+[LabRoot_Install.NT]
+
+[LabRoot_Install.NT.Components]
+AddComponent = AuralWeaveAPO,,ChildAPO_Install
+
+[ChildAPO_Install]
+ComponentIDs = VEN_AURA&CID_AWAPO
+Description = %ChildDescription%
+
+[Strings]
+Provider="AuralWeave"
+DeviceDesc="AuralWeaveAPO synthetic ROOT parent for AddComponent lab"
+ChildDescription="AuralWeaveAPO synthetic PnP APO child"

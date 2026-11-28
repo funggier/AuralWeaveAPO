@@ -1,5 +1,20 @@
 # AuralWeaveAPO — Handoff หลังรีสตาร์ต (28 พฤศจิกายน 2026)
 
+## UPDATE 16:08 — ROOT Extension AddComponent negative test, safe rollback
+
+**อ่าน [WIN10_ROOT_ADDCOMPONENT_LAB_20261128_TH.md](WIN10_ROOT_ADDCOMPONENT_LAB_20261128_TH.md) ร่วมกับ [WIN10_APO_RUNTIME_PROBE_20261128_TH.md](WIN10_APO_RUNTIME_PROBE_20261128_TH.md) ก่อนทำงานต่อ**.
+
+- ทดสอบ signed Extension บน synthetic ROOT จริงด้วย `test-root-extension-uninstall.ps1`: bind `oem102.inf`, ถอนด้วย `/delete-driver /uninstall` (ไม่มี `/force`), rollback ROOT สำเร็จ. Read-only regression `scripts/test-root-extension-rollback.ps1` **16/16 PASS**.
+- ทดลอง **AddComponent เพิ่มเติม** ด้วย `AuralWeaveAPORootChildLinkLab.inf` (Extension ID ใหม่, จับคู่เฉพาะ `ROOT\AURALWEAVEAPO_PNP_LAB_20261128` เท่านั้น). WDK `InfVerif /w /u /h` ผ่าน, Catalog test-signed `Valid`. Stage isolated component `oem97.inf`; Windows ลง Extension `oem158.inf` กับ ROOT parent สำเร็จ.
+- `C:\Windows\INF\setupapi.dev.log` ยืนยัน `Add Component: exit(0x00000000)` และ `Component Ids = SWC\VEN_AURA&CID_AWAPO`. **แต่ไม่พบ APO child devnode ที่คาด**; `SyntheticRootOnlyAddComponentObserved=false` = **FAIL / INCONCLUSIVE**, ห้ามสรุปว่า Component chain ทำงานครบแล้ว. Synthetic parent ไม่มี service และ PnP รายงานไม่ได้ Start (ไม่ใช่หลักฐานสาเหตุแน่ชัด).
+- `scripts/test-root-addcomponent-lab.ps1` ทำ rollback ใน `finally`: ถอน `oem158.inf` แบบ `/uninstall`, ลบ ROOT parent และ `oem97.inf`, คืน journal. ผล `SafeOwnedRollbackCompleted=true`, `FinalStatus=ROLLED_BACK`. Read-only negative regression `scripts/test-root-addcomponent-rollback.ps1` **12/12 PASS** สำหรับความถูกต้องของผล FAIL + cleanup (ไม่ใช่ PASS ของ child creation).
+- ตรวจ Windows จริงหลัง rollback: **ไม่มี AuralWeave driver package หรือ synthetic devnode ค้าง**, OEM Realtek `oem12/oem26/oem42/oem43` และ EFX เดิมยังอยู่, global COM-only ไม่เปลี่ยน, Protected Audio ไม่ถูกปิด, `audiodg.exe` PID 3792 ยังทำงาน แต่ **ไม่มี AuralWeaveAPO loaded / callback frames / Discord/OBS waveform proof**.
+- **ห้ามใช้ `/install` Realtek Topology SFX Candidate ขณะยังไม่พิสูจน์ AddComponent child + physical rollback และ audio health**. ขั้นต่อไปต้องแก้ root child non-enumeration บนอุปกรณ์ทดสอบอีกชนิด/สภาพแวดล้อม OEM-compatible, ทดสอบ live rollback บนเครื่องทดสอบที่ยอมรับการสะดุดเสียง, แล้วค่อยตรวจ `audiodg` `APOProcess` กับ waveform ของ Line In เดิม.
+- หลักฐาน local (ไม่ commit): `build/driver/root-extension-uninstall-lab/`, `build/driver/root-addcomponent-lab/`, `C:\Windows\INF\setupapi.dev.log` ประมาณ 16:07:31–16:07:42.
+- โปรเจกต์นี้ **ยังไม่ใช่ AuralWeaveAPO ที่ทำงานบน Line In จริง**. `RealtekLiveAudioProcessingProven=false`.
+
+---
+
 ## UPDATE 15:56 — HKR isolated CLSIDs + Native Runtime Probe
 
 **อ่าน [WIN10_APO_RUNTIME_PROBE_20261128_TH.md](WIN10_APO_RUNTIME_PROBE_20261128_TH.md) ก่อนดำเนินงานต่อ**.
