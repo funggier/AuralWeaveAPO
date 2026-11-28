@@ -1,45 +1,63 @@
-# AuralWeave
+# AuralWeaveAPO
 
-**Modular Real-time Audio Routing & Processing for Windows**
+**Windows Audio Processing Objects for direct Capture and Render processing.**
 
-AuralWeave เป็นโปรแกรม Portable สำหรับจัดเส้นทางเสียงบน Windows เปิดมาแล้วเลือก **Sound Input → Filters → Sound Output** ได้ในหน้าจอเดียว ใช้ Native C++ และ WASAPI Shared Mode สำหรับอุปกรณ์จริงและอุปกรณ์เสมือนที่ Windows มองเห็น
+This independent, installed-Windows-audio project was copied from [AuralWeave](https://github.com/funggier/AuralWeave). The original AuralWeave repository remains unchanged.
 
-- รับเสียงจากไมโครโฟน, Line In, USB audio หรือ playback loopback
-- เรียงและเพิ่ม Gain, RNNoise Standard, Noise Gate, Limiter, Compressor และ EQ แบบ 3, 5 หรือ 7 ย่าน ซ้ำได้
-- ส่งเสียงพร้อมกันหลายเอาต์พุต พร้อมปรับ Gain และ Mute แยกกัน
-- เพิ่มเอฟเฟกต์ VST2 (.dll) และ VST3 (.vst3) แบบ 64 บิตจาก **Custom Location** หรือ **Common Files** แล้วเลือกปลั๊กอินและฟอร์แมตที่ต้องการ [คู่มือ VST Plugin](docs/VST_PLUGINS.md)
-- บันทึกและนำเข้า Filter Presets แบบ Portable
+## Signal paths
 
-[ดาวน์โหลด Windows x64 Portable จาก GitHub Releases](https://github.com/funggier/AuralWeave/releases)
+- **Capture:** Line In / Microphone -> Windows Capture APO -> Discord, OBS or any compatible application selecting the **same original input device**.
+- **Render:** application audio -> Windows Render APO -> original speaker or headphone device.
 
-## ส่งเสียงไปยัง Discord หรือโปรแกรมอื่นด้วย VB-CABLE
+Once deployed to a supported endpoint, this requires **no virtual microphone, virtual driver, or WASAPI relay**.
 
-แนะนำ **VB-CABLE ของ VB-Audio** สำหรับส่งเสียงระหว่างแอปบนเครื่องเดียวกัน ติดตั้งจากผู้ผลิต แล้วเลือกอุปกรณ์ของ VB-CABLE ใน Windows ตามตาราง [ดาวน์โหลด VB-CABLE](https://vb-audio.com/Cable/)
+## Current state
 
-| ตั้งค่าที่ | เลือก |
-| --- | --- |
-| AuralWeave → Sound Input | ไมค์หรือ Line In |
-| AuralWeave → Sound Output | `CABLE Input` |
-| Discord → Voice & Video → Input Device | `CABLE Output` |
-| Discord → Voice & Video → Output Device | หูฟัง |
+**Native APO prototype compiled and offline COM smoke-tested; actual Windows audio endpoint activation has NOT been verified.** It is not yet a finished installer/product.
 
-กด **START** ใน AuralWeave แล้วใช้ **Mic Test** ใน Discord โปรแกรมอื่น เช่น OBS เลือก `CABLE Output` เป็นอุปกรณ์รับเสียงได้เช่นกัน ดูขั้นตอนติดตั้ง การรับเสียงจากแอปอื่น และการต่อสองทางใน [คู่มือ VB-CABLE](docs/VB_CABLE.md)
+Implemented:
+- Separate 64-bit COM Capture and Render APO classes and GUIDs.
+- IAudioSystemEffects plus Windows Audio Processing Object interfaces.
+- Float32 passthrough and gain (0–400%); no extra buffering, no blocking code on the real-time processing path.
+- Build script, local smoke test, and explicit experimental per-endpoint install/uninstall manager.
 
-## Development
+Not implemented/verified yet:
+- Actual binding of a supported driver endpoint using an officially signed extension/component INF.
+- Capture/render end-to-end signal tests and latency/dropout validation.
+- Safe interoperability with all OEM endpoint enhancements.
+- Integrating the full AuralWeave native RNNoise/EQ/VST filter chain into audiodg.exe (source is present but not connected).
+- A production installer and automated updates.
 
-Windows 10 22H2 x64 เป็นระบบทดสอบหลัก ใช้ MSVC C++ และ .NET 8 SDK
+Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
 
-```powershell
-.\scripts\build-windows.ps1 -RunDeviceDiagnostics
-.\scripts\build-windows.ps1 -PublishPortable
-```
+## Build
 
-- [Windows build and release workflow](docs/WINDOWS_DEVELOPMENT.md)
-- [Windows 10 Portable trial](docs/TRIAL_WINDOWS10.md)
-- [Implementation status](docs/IMPLEMENTATION_STATUS.md)
-- [Audio routing](docs/AUDIO_ROUTING.md), [ordered filters](docs/ORDERED_FILTER_CHAIN.md) and [presets](docs/FILTER_PRESETS.md)
-- [Architecture](docs/ARCHITECTURE.md), [Roadmap](docs/ROADMAP.md) and [Test plan](docs/TEST_PLAN.md)
+On Windows x64, with Visual Studio C++ tools and Windows SDK:
 
-## License
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-apo.ps1
 
-[MIT License](LICENSE) · [Third-party notices](docs/THIRD_PARTY_NOTICES.md)
+Result: build\apo\AuralWeaveAPO.dll and build\apo\AuralWeaveAPOSmoke.exe.
+
+Read-only endpoint discovery:
+
+    powershell -NoProfile -File .\scripts\manage-apo.ps1 -Action List
+
+Status:
+
+    powershell -NoProfile -File .\scripts\manage-apo.ps1 -Action Status
+
+An **experimental, unsupported registry-based deployment** option exists in scripts/manage-apo.ps1, but must only be used on a backed-up test machine with explicit parameters and administrative confirmation. Please read [APO Deployment and Safety](docs/APO_DEPLOYMENT.md) first. It is *not* a substitute for the proper signed INF deployment path.
+
+## Source layout
+
+- src/AuralWeave.APO: new native Windows APO DLL and COM smoke test.
+- scripts/build-apo.ps1: build/test without installing or modifying Windows.
+- scripts/manage-apo.ps1: device discovery, gain settings and development-only install/uninstall.
+- docs/APO_DEPLOYMENT.md: integration architecture, safety boundaries and current release gates.
+- Remaining AuralWeave files: original native DSP, desktop UI and project documentation retained for reference and phased refactoring.
+
+## Provenance and license
+
+Copied from funggier/AuralWeave at commit 83536203bafa00921ca60561776645cf6a4fe1ad.
+Existing MIT license and third-party notices/licenses are preserved.
+No special Microsoft license fee is required to write a user-mode APO; proper deployment and code-signing requirements are a separate matter.

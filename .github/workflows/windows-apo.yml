@@ -1,0 +1,42 @@
+name: AuralWeaveAPO Windows x64 native build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/AuralWeave.APO/**'
+      - 'scripts/build-apo.ps1'
+      - 'scripts/manage-apo.ps1'
+      - '.github/workflows/windows-apo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-apo:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build and offline COM smoke test
+        run: ./scripts/build-apo.ps1
+
+      - name: Upload unsigned prototype (NOT an installed endpoint product)
+        uses: actions/upload-artifact@v4
+        with:
+          name: AuralWeaveAPO-x64-unsigned-prototype
+          path: |
+            build/apo/AuralWeaveAPO.dll
+            build/apo/AuralWeaveAPOSmoke.exe
+            scripts/manage-apo.ps1
+            docs/APO_DEPLOYMENT.md
+          if-no-files-found: error
+          retention-days: 14
