@@ -86,6 +86,29 @@ int main() {
     surround.fill(0.25f);
     graph.Process(surround.data(),1);
     for(float v:surround)if(!close(v,0.25f))return 16;
-    std::puts("PASS: 64-stage native APO graph, RNNoise v0.1.1, duplicates, order, bypass, validation, 32-channel realtime process");
+    // Line In's current Windows shared-mode format is 2-ch at 192000 Hz.
+    // Exercise the native resampler + RNNoise at that exact sample rate
+    // without opening the user's live capture endpoint.
+    cfg=NativeFilterConfiguration{};
+    cfg.count=1;
+    cfg.slots[0].kind=NativeFilterKind::Rnnoise;
+    if(!graph.Prepare(192000,2,cfg))return 18;
+    std::array<float,3840> highRate{};
+    float maximum=0.0f;
+    for(unsigned pass=0;pass<6;++pass) {
+        for(std::size_t frame=0;frame<1920;++frame) {
+            const float value=0.17f*
+                std::sin(static_cast<float>(pass*1920+frame)*0.023f);
+            highRate[2*frame]=value;
+            highRate[2*frame+1]=value;
+        }
+        graph.Process(highRate.data(),1920);
+        for(float value:highRate) {
+            if(!std::isfinite(value))return 19;
+            maximum=std::max(maximum,std::fabs(value));
+        }
+    }
+    if(maximum>1.0f || maximum<0.0001f)return 20;
+    std::puts("PASS: 64-stage native APO graph, RNNoise v0.1.1, duplicates, order, bypass, validation, 32-channel realtime process, 192kHz stereo capture");
     return 0;
 }

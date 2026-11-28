@@ -43,6 +43,8 @@ on:
       - 'docs/IMPLEMENTATION_HANDOFF.md'
       - 'docs/INSTALLER.md'
       - 'docs/DRIVER_ENGINEERING_STATUS.md'
+      - 'docs/REALTEK_LINEIN_CONCLUSION_TH.md'
+      - 'scripts/verify-realtek-sfx-candidate.ps1'
       - 'docs/LINEIN_MONITOR.md'
       - 'docs/RELEASE_NOTES_0.2.0.md'
       - '.github/workflows/windows-apo.yml'

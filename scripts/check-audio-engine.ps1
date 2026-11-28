@@ -35,6 +35,24 @@ foreach($audioProcess in $engineProcesses){
   $moduleInspectionAvailable=$false
  }
 }
+# Read the Windows shared-mode effects master switch. A value of 1
+# disables all SysFX even after a correctly signed APO has been installed.
+# This is diagnostic only, never changed by this script.
+$sysFxStore='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\MMDevices\Audio\Capture\{D0A27F27-8F54-4DA7-9CBB-B30667915E18}\FxProperties'
+$sysFxKey='{1da5d803-d492-4edd-8c23-e0c0ffee7f0e},5'
+$sysFxDisabled=$null
+if(Test-Path -LiteralPath $sysFxStore) {
+ $key=Get-Item -LiteralPath $sysFxStore
+ if($key.GetValueNames() -contains $sysFxKey){
+  $sysFxDisabled=([int]$key.GetValue($sysFxKey) -eq 1)
+ }
+}
+$protectedAudioBypassValue='NOT_SET'
+$audioRoot='HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Audio'
+if(Test-Path -LiteralPath $audioRoot){
+ $protectedAudioBypassValue=(Get-Item -LiteralPath $audioRoot).GetValue(
+  'DisableProtectedAudioDG','NOT_SET')
+}
 $activationVerified=$false
 $ready=($deviceAttached -and $codeSigned -and ($components.Count -gt 0) -and $activationVerified)
 $report=[ordered]@{
@@ -52,6 +70,8 @@ $report=[ordered]@{
  CaptureApoDllSigned=$codeSigned
  EligibleSigningCertificateFound=($cert.Count -gt 0)
  AudioEngineDriverAssociationConfigured=$deviceAttached
+ WindowsSystemEffectsDisabled=$sysFxDisabled
+ ProtectedAudioDGTestBypass=$protectedAudioBypassValue
  WindowsEngineActivationVerified=$activationVerified
  RealTimeProcessingConfirmed=$false
  SelectedOriginalInputCanBeProcessedNow=$ready

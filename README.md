@@ -55,6 +55,33 @@ attachment is implied.
 
 Details: [Passive Line In Monitoring](docs/LINEIN_MONITOR.md).
 
+## Physical Realtek Line In: definitive feasibility outcome
+
+AuralWeaveAPO has a real Windows 10 x64 SFX driver-extension **offline
+candidate** for the actual Realtek `RtLineInWave_C3` input. The matching
+Realtek `RtLineInTopo_C3` retains its original composite endpoint effect.
+
+The candidate uses `0x00010008` (append to composite REG_MULTI_SZ)
+and declares only the observed DEFAULT/SPEECH modes; WDK InfVerif and
+Inf2Cat verify its *format* with zero errors/warnings. The live Realtek
+audio stream has **NOT** been modified. The candidate is **NOT signed**
+and must not be installed on active hardware.
+
+Read-only verification:
+
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\verify-realtek-sfx-candidate.ps1
+
+**Current outcome:** Native DSP including 192kHz stereo RNNoise is tested,
+but the Windows protected audio engine has no associated/signed APO
+driver and does not load this DLL. A trusted signing/deployment
+channel, Windows 10 component INF validation, safe rollback test device,
+and true audiodg.exe + Discord/OBS audio verification are still needed.
+SFX cannot promise to process RAW capture streams.
+
+See [Realtek Line In technical conclusion (Thai)](docs/REALTEK_LINEIN_CONCLUSION_TH.md).
+A production signed driver installer is intentionally NOT part of the
+current desktop Setup EXE.
+
 ## Windows Audio Engine status (driver deployment)
 
 The native APO now implements IAudioSystemEffects2 for Windows 10

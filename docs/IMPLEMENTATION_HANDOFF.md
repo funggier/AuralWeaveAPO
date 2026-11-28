@@ -194,3 +194,24 @@ the running AuralWeaveAPO UI unless explicitly authorized.
   process changed during this pass. Do not install prototype INF.
 - Remaining real activation requires a signed device-associated APO
   extension/component pair and validated Realtek CompositeFX coexistence.
+
+## 2026-11-28: final physical Realtek Line In feasibility findings
+
+See docs/REALTEK_LINEIN_CONCLUSION_TH.md. Enabled KS interfaces:
+RtLineInWave_C3 and RtLineInTopo_C3. The topology FX\0 contains
+Realtek Composite EFX {AB3B404A-B18F-4b4f-B91F-77F2DE95EB18},
+REG_MULTI_SZ; wave reference currently has no FX\0.
+The offline Realtek SFX candidate INF uses the wave reference and
+0x00010008 additive composite SFX for DEFAULT/SPEECH modes; it never
+writes vendor EFX. InfVerif and Inf2Cat passed, zero warnings.
+No driver package installed or signed. Wave-to-audio-engine binding
+and compatibility with Realtek remain untested.
+
+Native DSP/RNNoise tested 192000Hz stereo synthetic audio successfully.
+Realtek DisableSysFx=0; DisableProtectedAudioDG NOT_SET.
+There is no trusted code signing certificate with private key in the
+inspected stores. APO DLL and catalogs all NotSigned.
+The current protected Windows Audio Engine does not load the APO.
+This is a concrete external signing/deployment gate, not a completed
+user-facing Line In processing feature. Do not present as usable.
+Do not disable protected audio, overwrite OEM EFX or interrupt active audio.

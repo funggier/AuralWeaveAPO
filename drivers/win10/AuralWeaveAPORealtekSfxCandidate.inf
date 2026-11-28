@@ -1,0 +1,66 @@
+; Windows 10 Realtek 0897 non-RAW capture SFX CANDIDATE for OFFLINE VALIDATION.
+; IMPORTANT: THIS UNSIGNED PROTOTYPE MUST NOT BE INSTALLED.
+; It declares a candidate KS capture stream SFX and adds a child component.
+; INF syntax validation does NOT prove Realtek/APO runtime compatibility.
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Extension
+ClassGuid   = {e2f84ce7-8efa-411c-aa69-97454ca4cb57}
+Provider    = %Provider%
+ExtensionId = {426A1764-7DF6-4264-BC68-96151127BE4A}
+DriverVer   = 11/28/2026,0.2.3.0
+CatalogFile = AuralWeaveAPORealtekSfxCandidate.cat
+PnpLockDown = 1
+
+[Manufacturer]
+%Provider% = Models,NTamd64.10.0...16299
+
+[Models.NTamd64.10.0...16299]
+; Target ONLY the exact system-specific Realtek subsystem hardware ID.
+; Not a universal HDAUDIO or generic Realtek extension.
+%DeviceDesc% = DeviceExtension_Install,HDAUDIO\FUNC_01&VEN_10EC&DEV_0897&SUBSYS_18491897
+
+[DeviceExtension_Install.NT]
+
+; EXPERIMENTAL OFFLINE SIGNAL-GRAPH CANDIDATE — DO NOT INSTALL.
+; The exact Realtek KSCATEGORY_AUDIO references were verified on the current
+; machine. This aims to add a non-RAW SFX WITHOUT touching its existing EFX.
+; The audio engine activation and coexistence have NOT been tested.
+[DeviceExtension_Install.NT.Interfaces]
+AddInterface = %KSCATEGORY_AUDIO%,%RealtekLineInWave%,AuralWeaveLineInStreamFx
+
+[AuralWeaveLineInStreamFx]
+AddReg = AuralWeaveLineInStreamFx.AddReg
+
+[AuralWeaveLineInStreamFx.AddReg]
+; Composite SFX is a REG_MULTI_SZ. FLG_ADDREG_APPEND preserves any previous
+; values rather than overwriting them; exact runtime behavior still requires
+; signed-package validation on a separate, rollback-safe test device.
+HKR,FX\0,%PKEY_CompositeFX_StreamEffectClsid%,0x00010008,%CaptureCLSID%
+; Only the two modes observed on the device's existing Realtek capture EFX.
+; This does NOT claim to process RAW or every app's requested mode.
+HKR,FX\0,%PKEY_SFX_ProcessingModes_Supported_For_Streaming%,0x00010000,%AUDIO_SIGNALPROCESSINGMODE_DEFAULT%,%AUDIO_SIGNALPROCESSINGMODE_SPEECH%
+
+[DeviceExtension_Install.NT.Components]
+AddComponent = AuralWeaveAPO,,Apo_AddComponent
+
+[Apo_AddComponent]
+ComponentIDs = VEN_AURA&CID_AWAPO
+Description = %ApoComponentDesc%
+
+[Strings]
+Provider="AuralWeave"
+DeviceDesc="AuralWeaveAPO Realtek 0897 experimental SFX (DO NOT INSTALL)"
+ApoComponentDesc="AuralWeaveAPO audio processing component"
+KSCATEGORY_AUDIO="{6994AD04-93EF-11D0-A3CC-00A0C9223196}"
+RealtekLineInWave="RtLineInWave_C3"
+PKEY_CompositeFX_StreamEffectClsid="{D04E05A6-594B-4FB6-A80D-01AF5EED7D1D},13"
+PKEY_SFX_ProcessingModes_Supported_For_Streaming="{D3993A3F-99C2-4402-B5EC-A92A0367664B},5"
+CaptureCLSID="{E47AA197-5291-473D-985C-9221E4AA6381}"
+AUDIO_SIGNALPROCESSINGMODE_DEFAULT="{C18E2F7E-933D-4965-B7D1-1EEF228D2AF3}"
+AUDIO_SIGNALPROCESSINGMODE_SPEECH="{FC1CFC9B-B9D6-4CFA-B5E0-4BB2166878B2}"
+
+; NOT INCLUDED: a validated pin association, vendor-tested Realtek coexistence,
+; signed component DLL/catalogs or an audiodg realtime verification result.
+; A vendor driver update can reconfigure KS graph and APO mappings.
+; DO NOT INSTALL this candidate onto active hardware.
