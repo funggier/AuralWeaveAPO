@@ -9,9 +9,11 @@ on:
       - 'scripts/manage-apo.ps1'
       - 'scripts/test-linein.ps1'
       - 'scripts/package-diagnostics.ps1'
+      - 'scripts/register-com-only.ps1'
       - 'Test-LineIn.cmd'
       - 'docs/APO_DEPLOYMENT.md'
       - 'docs/OFFICIAL_DRIVER_INSTALLATION_PLAN.md'
+      - 'docs/COM_REGISTRATION.md'
       - '.github/workflows/windows-apo.yml'
   workflow_dispatch:
 
@@ -33,6 +35,25 @@ jobs:
 
       - name: Build and offline COM smoke test
         run: ./scripts/build-apo.ps1
+
+      - name: Validate system COM registration and clean removal (no audio endpoint attachment)
+        run: |
+          $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+          $admin = ([Security.Principal.WindowsPrincipal]$identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+          if (-not $admin) {
+            Write-Host 'Hosted runner is not elevated; skipping COM registration. Offline tests already passed.'
+          } else {
+            try {
+              ./scripts/register-com-only.ps1 -Action Register -Confirm:$false
+              & ./build/apo/AuralWeaveAPORegisteredSmoke.exe
+              if ($LASTEXITCODE -ne 0) { throw "Registered COM smoke failed: $LASTEXITCODE" }
+            } finally {
+              $state = ./scripts/register-com-only.ps1 -Action Status -AsJson | ConvertFrom-Json
+              if ($state.ManagementStatePresent) {
+                ./scripts/register-com-only.ps1 -Action Unregister -Confirm:$false
+              }
+            }
+          }
 
       - name: Stage diagnostics archive without device modifications
         run: ./scripts/package-diagnostics.ps1

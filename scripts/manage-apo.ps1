@@ -40,6 +40,14 @@ function Is-Admin {
  $id=[Security.Principal.WindowsIdentity]::GetCurrent()
  return ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
+function Invoke-Registration([string]$dll,[bool]$unregister) {
+ $exe=Join-Path $env:windir 'System32\regsvr32.exe'
+ $argsList=if($unregister){@('/u','/s',('"' + $dll + '"'))}
+           else{@('/s',('"' + $dll + '"'))}
+ $p=Start-Process -FilePath $exe -ArgumentList $argsList -Wait -PassThru -WindowStyle Hidden -ErrorAction Stop
+ return [int]$p.ExitCode
+}
+
 function Get-Endpoints {
  foreach($dev in @(Get-PnpDevice -Class AudioEndpoint -ErrorAction Stop)) {
   if($dev.InstanceId -match '(?i)^SWD\\MMDEVAPI\\\{0\.0\.([01])\.00000000\}\.(\{[a-f0-9-]{36}\})$') {
@@ -239,8 +247,8 @@ if($Action -eq 'Install'){
   if(Test-Path -LiteralPath $installedDll){
    if((Get-FileHash $installedDll).Hash -ne (Get-FileHash $DllPath).Hash){throw 'Installed DLL is different. Uninstall endpoints before upgrading.'}
   }else{Copy-Item -LiteralPath $DllPath -Destination $installedDll -ErrorAction Stop}
-  & "$env:windir\System32\regsvr32.exe" /s $installedDll
-  if($LASTEXITCODE -ne 0){throw "COM registration failed: $LASTEXITCODE"}
+  $regExit=Invoke-Registration $installedDll $false
+  if($regExit -ne 0){throw "COM registration failed: $regExit"}
   New-ItemProperty -LiteralPath $endpoint.FxPath -Name $fxValue -PropertyType String -Value $clsid -Force -ErrorAction Stop | Out-Null
   $all += [pscustomobject]@{InstanceId=$endpoint.InstanceId;Direction=$Direction;Guid=$endpoint.Guid;Backup=$backup;Clsid=$clsid}
   Set-State $all
@@ -264,9 +272,13 @@ if($Action -eq 'Uninstall'){
  $left=@($all | Where-Object {$_.InstanceId -ine $endpoint.InstanceId})
  Set-State $left
  if($left.Count -eq 0 -and (Test-Path $installedDll)){
-  & "$env:windir\System32\regsvr32.exe" /u /s $installedDll
-  if($LASTEXITCODE -ne 0){Write-Warning 'COM unregister failed; DLL left in place.'}
-  else{try{Remove-Item -LiteralPath $installedDll -ErrorAction Stop}catch{Write-Warning 'DLL is locked by Windows; remove after reboot.'}}
+  if(Test-Path -LiteralPath (Join-Path $stateDir 'com-only.json')){
+   Write-Host 'COM-only registration owns the DLL; leave it installed.'
+  }else{
+   $unregExit=Invoke-Registration $installedDll $true
+   if($unregExit -ne 0){Write-Warning "COM unregister failed (code $unregExit); DLL left in place."}
+   else{try{Remove-Item -LiteralPath $installedDll -ErrorAction Stop}catch{Write-Warning 'DLL is locked by Windows; remove after reboot.'}}
+  }
  }
  Write-Host 'Our EFX detached; other device effects were not overwritten.'
 }

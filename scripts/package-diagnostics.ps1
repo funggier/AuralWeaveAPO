@@ -11,13 +11,16 @@ $items=@(
  'build\apo\AuralWeaveAPOSmoke.exe',
  'build\apo\AuralWeaveAPODspTests.exe',
  'build\apo\AuralWeaveAPOLiveProbe.exe',
+ 'build\apo\AuralWeaveAPORegisteredSmoke.exe',
  'scripts\manage-apo.ps1',
  'scripts\test-linein.ps1',
+ 'scripts\register-com-only.ps1',
  'scripts\build-apo.ps1',
  'Test-LineIn.cmd',
  'README.md',
  'docs\APO_DEPLOYMENT.md',
  'docs\OFFICIAL_DRIVER_INSTALLATION_PLAN.md',
+ 'docs\COM_REGISTRATION.md',
  'LICENSE'
 )
 foreach($item in $items){
@@ -36,6 +39,8 @@ $info=[ordered]@{
  ArtifactType='UNSIGNED_DIAGNOSTIC_ONLY'
  Architecture='Windows x64'
  DriverInstalled=$false
+ ComOnlyRegistrationSupported=$true
+ ComOnlyRegistrationIsNotEndpointActivation=$true
  APOAttachedToEndpoint=$false
  OfficialInfIncluded=$false
  Windows10InfClassRequired='SoftwareComponent'
@@ -54,6 +59,8 @@ It cannot transparently process Line In in Discord until properly deployed.
 
 You can run Test-LineIn.cmd for a READ-ONLY preflight and 2-second
 local COM audio-processing test; no audio is saved or played.
+COM-only registration is available to administrators in
+scripts/register-com-only.ps1. It DOES NOT associate any audio endpoint.
 For development, build-apo.ps1 requires MSVC/Windows SDK.
 
 Do not manually overwrite Realtek effects or disable Windows audio
