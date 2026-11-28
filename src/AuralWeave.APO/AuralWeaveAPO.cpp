@@ -94,7 +94,8 @@ auralweave::apo::DspSettings read_settings(bool capture) noexcept {
 }
 
 
-bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes) noexcept {
+bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes,
+                           auralweave::apo::DspSettings& settings) noexcept {
     // System-effects initialization v2+ identifies the actual endpoint.
     // We do NOT infer an endpoint from Capture/Render direction or the system
     // default; this avoids affecting unrelated microphones and speakers.
@@ -137,11 +138,62 @@ bool read_endpoint_enabled(const APOInitBaseStruct* base, UINT32 bytes) noexcept
                          (_wcsnicmp(storedId,L"SWD\\MMDEVAPI\\",13)==0 &&
                           _wcsicmp(storedId+13,id)==0));
                     DWORD value=0,kind=0,size=sizeof(value);
-                    if(identityMatches &&
-                        RegQueryValueExW(key,L"Enabled",nullptr,&kind,
-                        reinterpret_cast<BYTE*>(&value),&size)==ERROR_SUCCESS &&
-                        kind==REG_DWORD && size==sizeof(value) && value==1)
-                        enabled=true;
+                    if(identityMatches) {
+                        // Full five-stage settings are stored in the SAME
+                        // endpoint-specific registry key. Never use another
+                        // device's filters just because direction matches.
+                        const DWORD oldGain=static_cast<DWORD>(
+                            std::clamp(settings.gain*100.0f,0.0f,400.0f));
+                        settings.gain=static_cast<float>(
+                            read_dword(key,L"GainPercent",oldGain,400))/100.0f;
+                        settings.gate_enabled=read_dword(key,L"GateEnabled",
+                            settings.gate_enabled?1:0,1)!=0;
+                        settings.gate_threshold_db=-static_cast<float>(
+                            read_dword(key,L"GateThresholdDb",55,80));
+                        settings.eq_enabled=read_dword(key,L"EqEnabled",
+                            settings.eq_enabled?1:0,1)!=0;
+                        settings.eq_bands=read_dword(key,L"EqBands",3,7);
+                        if(settings.eq_bands!=3 && settings.eq_bands!=5 &&
+                           settings.eq_bands!=7) settings.eq_bands=3;
+                        for(unsigned i=0;i<7;++i) {
+                            wchar_t name[40]{};
+                            swprintf_s(name,L"EqBand%uOffset",i+1);
+                            settings.eq_db[i]=static_cast<float>(
+                                read_dword(key,name,12,24))-12.0f;
+                        }
+                        settings.compressor_enabled=read_dword(key,
+                            L"CompressorEnabled",settings.compressor_enabled?1:0,1)!=0;
+                        settings.compressor_threshold_db=-static_cast<float>(
+                            read_dword(key,L"CompressorThresholdDb",18,60));
+                        settings.compressor_ratio=static_cast<float>(
+                            std::max<DWORD>(10,read_dword(key,L"CompressorRatioX10",30,200)))/10.0f;
+                        settings.compressor_attack_ms=static_cast<float>(
+                            std::max<DWORD>(1,read_dword(key,L"CompressorAttackMs",10,100)));
+                        settings.compressor_release_ms=static_cast<float>(
+                            std::max<DWORD>(10,read_dword(key,L"CompressorReleaseMs",150,1000)));
+                        settings.compressor_makeup_db=static_cast<float>(
+                            read_dword(key,L"CompressorMakeupDb",0,24));
+                        settings.limiter_enabled=read_dword(key,L"LimiterEnabled",
+                            settings.limiter_enabled?1:0,1)!=0;
+                        settings.limiter_ceiling_db=-static_cast<float>(
+                            read_dword(key,L"LimiterCeilingDb",1,24));
+                        std::array<std::uint32_t,5> order{};
+                        std::array<bool,5> seen{};
+                        bool validOrder=true;
+                        for(unsigned i=0;i<5;++i) {
+                            wchar_t property[32]{};
+                            swprintf_s(property,L"Stage%uKind",i);
+                            const DWORD stageKind=read_dword(key,property,i,4);
+                            if(seen[stageKind]) validOrder=false;
+                            else seen[stageKind]=true;
+                            order[i]=stageKind;
+                        }
+                        if(validOrder)settings.stage_order=order;
+                        if(RegQueryValueExW(key,L"Enabled",nullptr,&kind,
+                            reinterpret_cast<BYTE*>(&value),&size)==ERROR_SUCCESS &&
+                            kind==REG_DWORD && size==sizeof(value) && value==1)
+                            enabled=true;
+                    }
                     RegCloseKey(key);
                 }
             }
@@ -186,7 +238,7 @@ public:
         if (init->cbSize<sizeof(APOInitBaseStruct) || init->cbSize>bytes ||
             init->clsid!=(capture_ ? kCapture : kRender)) return E_INVALIDARG;
         settings_=read_settings(capture_);
-        processing_enabled_=read_endpoint_enabled(init,bytes);
+        processing_enabled_=read_endpoint_enabled(init,bytes,settings_);
         m_bIsInitialized=true;
         return S_OK;
     }

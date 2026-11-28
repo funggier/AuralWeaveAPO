@@ -7,7 +7,7 @@ namespace auralweave::apo {
 
 // Snapshot configuration is created off the audio thread and remains immutable
 // until the current audio graph is unlocked. No UI or registry calls are made
-// from Process. The ordered stages are Gain -> Gate -> Limiter.
+// from Process. Stages can be reordered per endpoint without allocations.
 struct DspSettings final {
     float gain{1.0f};                 // 0.0 through 4.0
     bool gate_enabled{false};
@@ -23,6 +23,8 @@ struct DspSettings final {
     float compressor_makeup_db{0.0f};     // 0..24
     bool limiter_enabled{false};
     float limiter_ceiling_db{-1.0f};  // -24.0 through 0.0
+    // 0 Gain, 1 Gate, 2 EQ, 3 Compressor, 4 Limiter. Unique permutation.
+    std::array<std::uint32_t, 5> stage_order{0, 1, 2, 3, 4};
 };
 
 class DspChain final {

@@ -101,7 +101,7 @@ https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processin
 The inspected Realtek Line In uses a signed third-party HDAUDIO driver and an existing Composite Endpoint Effect. Adding a different legacy EFX registry property is not guaranteed to chain effects correctly; this project's experimental installer now blocks this device. Deployment via a supported, signed hardware-specific extension INF and an interoperable effect architecture must be investigated and tested first. The GitHub build artifact is unsigned and is **not** a certified driver or a safe one-click installation for all devices.
 ## Current processing chain
 
-For each endpoint stream the native graph currently runs a fixed five-stage order: **Gain -> Noise Gate -> Equalizer -> Compressor -> Limiter**, with individual enable switches. Filter configuration is read from HKLM once during APO initialization, and prepared off the real-time callback when the engine calls LockForProcess. The APO preserves a zero-extra-buffering synchronous process model. New settings apply when the client opens a new stream. VST hosting inside the protected Windows Audio Engine is deliberately excluded pending isolation/security design.
+For each endpoint stream the native graph supports **per-device ordering** of up to five unique stages: Gain, Noise Gate, Equalizer, Compressor and Limiter, with individual enable switches. The Stage0Kind through Stage4Kind DWORD values record their exact execution order. Filter configuration is read from HKLM once during APO initialization, and prepared off the real-time callback when the engine calls LockForProcess. The APO preserves a zero-extra-buffering synchronous process model. New settings apply when the client opens a new stream. VST hosting inside the protected Windows Audio Engine is deliberately excluded pending isolation/security design.
 
 ## Physical Realtek Line In Preflight
 
@@ -113,7 +113,7 @@ See [OFFICIAL_DRIVER_INSTALLATION_PLAN.md](OFFICIAL_DRIVER_INSTALLATION_PLAN.md)
 
 ## Per-device enable/disable UI (November 28, 2026)
 
-A separate installed Windows WinForms settings dialog includes the
+The original WinForms settings dialog has been replaced in Start Menu by a new AuralWeave-style WPF desktop application. It includes the
 "Enable AuralWeaveAPO" checkbox with per-endpoint persistence. The native APO
 gets the actual MMDevice endpoint ID during APOInitSystemEffects2 initialization
 and reads its matching state from HKLM; OFF bypasses the DSP chain. Synthetic
@@ -124,3 +124,6 @@ not modified or replaced. The system's "Enable audio enhancements" is a
 separate master option and is currently unchecked in the user's screenshot.
 The checkbox does not prove audio-engine activation: no signed driver package
 has associated the APO with the endpoint. See DEVICE_TOGGLE.md.
+## New endpoint-list / editor UI
+
+See [DESKTOP_UI.md](DESKTOP_UI.md). The WPF app contains **Audio Endpoint APO** (Add, per-device Enable, Remove, Edit) and **AuralWeave APO** (per-endpoint Filter Card editor plus Back to Audio Endpoint APO). Each selected endpoint has its own settings, native stage order and preset state. Tests with two synthetic endpoint identities and actual WPF navigation verified Edit → Back → Edit the other endpoint did not share any Filter settings. Windows APO driver association remains unavailable without a signed compatible INF; the UI cannot itself enable processing in Discord yet.

@@ -1,0 +1,224 @@
+<Window x:Class="AuralWeaveAPO.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="AuralWeaveAPO — Native Audio Endpoint Processing"
+        Icon="Assets/AuralWeave.ico"
+        Width="1020" Height="810" MinWidth="800" MinHeight="620"
+        WindowStyle="None" ResizeMode="CanResize"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource PrimaryText}" FontFamily="Segoe UI" FontSize="13"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True"
+        SnapsToDevicePixels="True">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="7"
+                            GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+    <DockPanel>
+        <Border DockPanel.Dock="Top" Height="39" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource PanelStroke}" BorderThickness="0,0,0,1"
+                MouseLeftButtonDown="TitleBarMouseLeftButtonDown"
+                MouseRightButtonUp="TitleBarMouseRightButtonUp">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0"
+                            IsHitTestVisible="False">
+                    <Image Width="21" Height="21" Source="Assets/AuralWeave-Monochrome.png"
+                           Margin="0,0,9,0" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <TextBlock Text="AuralWeaveAPO" FontWeight="SemiBold" FontSize="12" VerticalAlignment="Center"/>
+                    <TextBlock Text="  ·  Windows Audio Processing Objects" FontSize="12"
+                               Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource WindowCaptionButton}" Content="—"
+                            AutomationProperties.Name="Minimize" Click="MinimizeClicked"/>
+                    <Button x:Name="MaximizeButton" Style="{StaticResource WindowCaptionButton}" Content="□"
+                            AutomationProperties.Name="Maximize or restore" Click="MaximizeClicked"/>
+                    <Button Style="{StaticResource WindowCloseButton}" Content="×"
+                            AutomationProperties.Name="Close" Click="CloseClicked"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border DockPanel.Dock="Top" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource PanelStroke}" BorderThickness="0,0,0,1"
+                Padding="26,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Width="45" Height="45" Source="Assets/AuralWeave-Monochrome.png"
+                           Margin="0,0,14,0" Stretch="Uniform"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="NATIVE AUDIO ENDPOINT APO" FontSize="16"
+                                   Foreground="{DynamicResource PrimaryText}" FontWeight="SemiBold"/>
+                        <TextBlock Text="Device-based Filter Chains · No virtual input/output routing"
+                                   Foreground="{DynamicResource SecondaryText}" FontSize="11" Margin="0,3,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="SKIN" Foreground="{DynamicResource SecondaryText}"
+                               FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <ComboBox x:Name="SkinCombo" Width="156" SelectionChanged="SkinChanged" Margin="0,0,10,0">
+                        <ComboBoxItem Content="Monochrome Dark"/><ComboBoxItem Content="Graphite"/>
+                    </ComboBox>
+                    <Button x:Name="RefreshButton" Content="Refresh devices"
+                            Click="RefreshClicked" Padding="12,7"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource HeaderBackground}"
+                BorderBrush="{DynamicResource PanelStroke}" BorderThickness="0,1,0,0"
+                Padding="22,12">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock x:Name="StatusLabel" Text="Ready" TextWrapping="Wrap"
+                           Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusDetails" Grid.Column="1" Text="APO association: not verified"
+                           Foreground="{DynamicResource SecondaryText}" VerticalAlignment="Center"
+                           Margin="12,0,0,0"/>
+            </Grid>
+        </Border>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel MaxWidth="980" Margin="24,23,24,20">
+
+                <StackPanel x:Name="EndpointPage">
+                    <Border Style="{StaticResource StageCard}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,15">
+                                <TextBlock Text="01    AUDIO ENDPOINT APO"
+                                           Style="{StaticResource SectionHeader}" Margin="0"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock DockPanel.Dock="Right" Text="Capture / Render devices"
+                                           Foreground="{DynamicResource SecondaryText}"
+                                           VerticalAlignment="Center" HorizontalAlignment="Right"/>
+                            </DockPanel>
+                            <TextBlock Text="Select a Windows audio endpoint and add it to the AuralWeaveAPO list."
+                                       Style="{StaticResource MutedCaption}" Margin="0,0,0,12"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <ComboBox x:Name="EndpointChoice" DisplayMemberPath="DisplayName" MinWidth="260"
+                                          Margin="0,0,8,0"/>
+                                <Button Grid.Column="1" Content="+ Add" MinWidth="102" Click="AddEndpointClicked"/>
+                            </Grid>
+                            <TextBlock x:Name="AvailableDeviceCount" Style="{StaticResource MutedCaption}"
+                                       Margin="0,12,0,0"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StageCard}" Margin="0,5,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,15" LastChildFill="False">
+                                <TextBlock DockPanel.Dock="Left" Text="02    ENABLE AURALWEAVE APO"
+                                           Style="{StaticResource SectionHeader}" Margin="0"
+                                           VerticalAlignment="Center"/>
+                                <TextBlock x:Name="SelectedDeviceCount" DockPanel.Dock="Right"
+                                           Text="0 endpoints" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SecondaryText}"/>
+                            </DockPanel>
+                            <StackPanel x:Name="EndpointRows"/>
+                            <TextBlock x:Name="EmptyEndpoints" Text="No endpoints added. Select a device above and click Add."
+                                       Style="{StaticResource MutedCaption}" TextAlignment="Center"
+                                       Margin="0,12,0,15"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StageCard}" Margin="0,5,0,0">
+                        <StackPanel>
+                            <TextBlock Text="WINDOWS AUDIO ENGINE STATUS" Style="{StaticResource SectionHeader}"/>
+                            <TextBlock Text="This is an APO configuration tool, not a WASAPI router. Adding a device or enabling its preference does not install a driver package."
+                                       Style="{StaticResource MutedCaption}" TextWrapping="Wrap"/>
+                            <TextBlock Text="APO runtime activation requires a compatible signed driver association. Existing OEM audio effects are preserved; no device FxProperties are modified."
+                                       Style="{StaticResource MutedCaption}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel x:Name="EditorPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource StageCard}">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,12">
+                                <Button DockPanel.Dock="Left" Content="← Back to Audio Endpoint APO"
+                                        Click="BackClicked" Margin="0,0,16,0"/>
+                                <TextBlock Text="02    AURALWEAVE APO" FontWeight="SemiBold" FontSize="16"
+                                           VerticalAlignment="Center"/>
+                            </DockPanel>
+                            <TextBlock x:Name="EditingDeviceName" FontSize="17" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="EditingDeviceInfo" Style="{StaticResource MutedCaption}"
+                                       Margin="0,7,0,0" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StageCard}" Margin="0,5,0,0">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,13" LastChildFill="False">
+                                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                                    <TextBlock Text="FILTERS" Style="{StaticResource SectionHeader}" Margin="0"/>
+                                    <TextBlock x:Name="FilterCount" Foreground="{DynamicResource SecondaryText}"
+                                               VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </StackPanel>
+                                <Button DockPanel.Dock="Right" Content="Expand / Collapse all"
+                                        MinWidth="155" HorizontalAlignment="Right"
+                                        Click="CollapseAllClicked"/>
+                            </DockPanel>
+                            <TextBlock Text="Each endpoint has its own ordered Gain, Noise Gate, EQ, Compressor and Limiter settings. Up to one of each native APO stage."
+                                       Style="{StaticResource MutedCaption}" Margin="0,0,0,12"
+                                       TextWrapping="Wrap"/>
+                            <StackPanel x:Name="FilterRows" Margin="0,0,0,8"/>
+                            <DockPanel LastChildFill="True">
+                                <Button DockPanel.Dock="Right" x:Name="AddFilterButton" Content="+ Add Filter"
+                                        Click="AddFilterClicked" Margin="8,0,0,0"/>
+                                <ComboBox x:Name="FilterChoice" MinWidth="210"/>
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StageCard}" Margin="0,5,0,0">
+                        <StackPanel>
+                            <TextBlock Text="FILTER PRESETS" Style="{StaticResource SectionHeader}"/>
+                            <TextBlock Text="Presets contain Filters only. Device-specific settings are saved separately."
+                                       Style="{StaticResource MutedCaption}" Margin="0,0,0,11"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PresetCombo" DisplayMemberPath="Name" MinWidth="230"
+                                          Margin="0,0,9,0"/>
+                                <Button Grid.Column="1" Content="LOAD" Click="LoadPresetClicked" Margin="0,0,5,0"/>
+                                <Button Grid.Column="2" Content="REFRESH" Click="RefreshPresetsClicked"/>
+                            </Grid>
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="PresetName" Text="My Filters" ToolTip="Filter preset name"
+                                         Margin="0,0,10,0"/>
+                                <Button Grid.Column="1" Content="SAVE PRESET" Click="SavePresetClicked"/>
+                                <Button Grid.Column="2" Content="IMPORT" Click="ImportPresetClicked"/>
+                                <Button Grid.Column="3" Content="EXPORT" Click="ExportPresetClicked"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource StageCard}" Margin="0,5,0,0">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="SAVE FILTERS" Click="SaveFiltersClicked"
+                                    MinWidth="148" Margin="10,0,0,0"
+                                    Background="{DynamicResource Accent}"
+                                    Foreground="{DynamicResource AccentText}"/>
+                            <TextBlock Text="Back saves changes and returns to Audio Endpoint APO."
+                                       Style="{StaticResource MutedCaption}" VerticalAlignment="Center"/>
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

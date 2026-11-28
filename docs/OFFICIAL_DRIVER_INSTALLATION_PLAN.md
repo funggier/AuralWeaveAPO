@@ -67,3 +67,7 @@ only a preference until the APO is attached to that endpoint. It does not
 change PKEY_AudioEndpoint_Disable_SysFx, which is Windows' independent
 "Enable audio enhancements" master toggle visible on the user's screenshot.
 See DEVICE_TOGGLE.md.
+
+## Updated GUI
+
+AuralWeaveAPO now includes a native-style WPF application reusing the original AuralWeave window and theme. The **Audio Endpoint APO** page enables selecting and managing distinct input/output endpoint preferences, and **Edit** switches to a separate **AuralWeave APO** Filter editor with **Back to Audio Endpoint APO**. Each endpoint has its own native DSP filter configuration, including reorderable stages. This does not replace driver-specific INF association or Microsoft audio engine activation requirements. See DESKTOP_UI.md.

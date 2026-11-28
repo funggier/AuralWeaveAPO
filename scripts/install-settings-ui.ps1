@@ -1,111 +1,113 @@
 #Requires -Version 5.1
 [CmdletBinding(SupportsShouldProcess=$true,ConfirmImpact='High')]
-param(
-    [ValidateSet('Status','Install','Uninstall')][string]$Action='Status',
-    [switch]$AsJson
-)
+param([ValidateSet('Status','Install','Uninstall')][string]$Action='Status',[switch]$AsJson)
 $ErrorActionPreference='Stop'
-$repo=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$source=Join-Path $root 'build\desktop'
 $destination=Join-Path $env:ProgramFiles 'AuralWeaveAPO\Settings'
-$managerDir=Join-Path $destination 'scripts'
-$launcher=Join-Path $destination 'AuralWeaveAPO-Settings.cmd'
+$installedExe=Join-Path $destination 'AuralWeaveAPO.exe'
 $stateDir=Join-Path $env:ProgramData 'AuralWeaveAPO'
-$stateFile=Join-Path $stateDir 'settings-ui.json'
+$statePath=Join-Path $stateDir 'settings-ui.json'
 $shortcut=Join-Path $env:ProgramData 'Microsoft\Windows\Start Menu\Programs\AuralWeaveAPO Settings.lnk'
-$files=@(
- 'AuralWeaveAPO-Settings.cmd',
- 'scripts\AuralWeaveAPO-Settings.ps1',
- 'scripts\manage-apo.ps1'
-)
-function Is-Elevated {
- $who=[Security.Principal.WindowsIdentity]::GetCurrent()
- return ([Security.Principal.WindowsPrincipal]$who).IsInRole(
-   [Security.Principal.WindowsBuiltInRole]::Administrator)
+function Admin {
+ $current=[Security.Principal.WindowsIdentity]::GetCurrent()
+ return ([Security.Principal.WindowsPrincipal]$current).IsInRole(
+  [Security.Principal.WindowsBuiltInRole]::Administrator)
 }
-function Load-State {
- if(!(Test-Path -LiteralPath $stateFile)){return $null}
- return Get-Content -LiteralPath $stateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+function State {
+ if(!(Test-Path -LiteralPath $statePath)){return $null}
+ return Get-Content -LiteralPath $statePath -Raw -Encoding UTF8|ConvertFrom-Json
 }
-function Inspect {
- $state=Load-State
- $installed=(Test-Path -LiteralPath $launcher) -and
-            (Test-Path -LiteralPath (Join-Path $managerDir 'AuralWeaveAPO-Settings.ps1'))
- return [pscustomobject]@{
-  Elevated=Is-Elevated
-  SettingsInstalled=[bool]$installed
-  SettingsPath=$destination
+function Inspection {
+ [pscustomobject]@{
+  Elevated=Admin
+  WpfSettingsInstalled=(Test-Path -LiteralPath $installedExe)
+  InstalledPath=$installedExe
   StartMenuShortcutPresent=(Test-Path -LiteralPath $shortcut)
-  StateRecordPresent=($null -ne $state)
-  DeviceAudioEngineAssociation='NOT_CONFIGURED'
-  Note='Separate settings window; does NOT modify Windows Line In Properties Advanced tab or vendor effects.'
+  InstallationOwned=((State).Type -eq 'WPF_APO_SETTINGS')
+  EndpointAssociation='NOT_CONFIGURED_OR_VERIFIED'
+  Note='Reuses the original AuralWeave WPF theme; original devices and drivers unchanged'
  }
 }
 if($Action -eq 'Status'){
- $result=Inspect
- if($AsJson){$result|ConvertTo-Json -Depth 4}else{$result|Format-List}
+ $value=Inspection
+ if($AsJson){$value|ConvertTo-Json -Depth 5}else{$value|Format-List}
  return
 }
-if(!(Is-Elevated)){throw 'Run this installer in elevated PowerShell.'}
+if(!(Admin)){throw 'Administrator permission required to install/remove the settings application.'}
 if($Action -eq 'Install'){
- if(Load-State){throw 'Settings UI is already managed. Uninstall before reinstalling.'}
- if((Test-Path $destination) -and (Get-ChildItem $destination -Force|Select-Object -First 1)){
-    throw 'Existing Settings directory is not recorded as ours; refusing to overwrite.'
+ if(!(Test-Path -LiteralPath (Join-Path $source 'AuralWeaveAPO.exe'))){
+  throw 'Run scripts\build-apo-ui.ps1 first to create the WPF application.'
  }
- foreach($name in $files){if(!(Test-Path -LiteralPath (Join-Path $repo $name))){throw "Missing $name"}}
- if(!$PSCmdlet.ShouldProcess($destination,'Install separate AuralWeaveAPO Settings window and Start Menu link')){return}
+ if(State){throw 'Settings UI installation already exists. Uninstall the managed version first.'}
+ if(Test-Path -LiteralPath $destination){
+  $unknown=@(Get-ChildItem -LiteralPath $destination -Force |
+   Where-Object {$_.Name -notin @('presets','settings')})
+  if($unknown.Count){throw 'Destination contains files not owned by this installer.'}
+ }
+ $sourceFiles=@(Get-ChildItem -LiteralPath $source -File -Recurse)
+ if(!$sourceFiles.Count){throw 'No desktop build output found.'}
+ if(!$PSCmdlet.ShouldProcess($destination,'Install AuralWeaveAPO WPF UI and Start Menu shortcut')){return}
+ $copied=@()
  try{
-  foreach($name in $files){
-   $src=Join-Path $repo $name
-   $dst=Join-Path $destination $name
+  foreach($item in $sourceFiles){
+   $relative=$item.FullName.Substring($source.Length).TrimStart('\')
+   $dst=Join-Path $destination $relative
    New-Item -ItemType Directory -Path (Split-Path $dst -Parent) -Force|Out-Null
-   Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop
+   if(Test-Path -LiteralPath $dst){throw "Unexpected existing file: $dst"}
+   Copy-Item -LiteralPath $item.FullName -Destination $dst -ErrorAction Stop
+   $copied+=[pscustomobject]@{Path=$relative;Sha256=(Get-FileHash -LiteralPath $dst -Algorithm SHA256).Hash}
   }
   $shell=New-Object -ComObject WScript.Shell
   $link=$shell.CreateShortcut($shortcut)
-  $link.TargetPath=Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\powershell.exe'
-  $uiScript=Join-Path $managerDir 'AuralWeaveAPO-Settings.ps1'
-  $link.Arguments='-NoProfile -STA -WindowStyle Hidden -ExecutionPolicy Bypass -File "'+$uiScript+'"'
+  $link.TargetPath=$installedExe
   $link.WorkingDirectory=$destination
-  $link.Description='Configure per-device Enable AuralWeaveAPO preference'
+  $link.Description='Manage Windows Audio Endpoint APO settings and per-device filters'
   $link.Save()
   New-Item -ItemType Directory -Path $stateDir -Force|Out-Null
-  $manifest=[ordered]@{Type='SETTINGS_UI_ONLY';Directory=$destination;Shortcut=$shortcut;
-   FileHashes=@($files|ForEach-Object{[ordered]@{RelativePath=$_;SHA256=(Get-FileHash (Join-Path $destination $_) -Algorithm SHA256).Hash}})}
-  [IO.File]::WriteAllText($stateFile,(ConvertTo-Json $manifest -Depth 7),[Text.UTF8Encoding]::new($false))
-  Write-Host 'PASS: Settings UI installed with Windows Start Menu entry.'
+  $record=[ordered]@{Type='WPF_APO_SETTINGS';Path=$destination;Shortcut=$shortcut;Files=$copied}
+  [IO.File]::WriteAllText($statePath,(ConvertTo-Json $record -Depth 8),
+   [Text.UTF8Encoding]::new($false))
+  Write-Host "Installed AuralWeaveAPO WPF Settings: $installedExe"
+  Write-Host 'All endpoint/driver/audio-engine settings unchanged.'
  }catch{
   if(Test-Path -LiteralPath $shortcut){Remove-Item -LiteralPath $shortcut -Force -ErrorAction SilentlyContinue}
-  if(Test-Path -LiteralPath $destination){Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction SilentlyContinue}
+  foreach($item in $copied){
+   Remove-Item -LiteralPath (Join-Path $destination $item.Path) -Force -ErrorAction SilentlyContinue
+  }
   throw
  }
  return
 }
 if($Action -eq 'Uninstall'){
- $state=Load-State
- if(!$state -or $state.Type -ne 'SETTINGS_UI_ONLY' -or $state.Directory -ine $destination){
-  throw 'Settings UI installation is not owned by this program.'
- }
- foreach($entry in $state.FileHashes){
-  $full=Join-Path $destination $entry.RelativePath
-  if(!(Test-Path -LiteralPath $full) -or
-     (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash -ne $entry.SHA256){
-     throw "A managed file changed: $($entry.RelativePath); refusing to remove unknown files."
+ $record=State
+ if(!$record -or $record.Type -ne 'WPF_APO_SETTINGS' -or
+     $record.Path -ine $destination){throw 'UI not owned by this installer.'}
+ foreach($item in $record.Files){
+  $file=Join-Path $destination $item.Path
+  if(!(Test-Path -LiteralPath $file) -or
+     (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $item.Sha256){
+   throw "Managed binary changed; refusing deletion: $file"
   }
  }
- if((Test-Path -LiteralPath $shortcut)){
+ if(Test-Path -LiteralPath $shortcut){
   $shell=New-Object -ComObject WScript.Shell
   $current=$shell.CreateShortcut($shortcut)
-  $newUi=$current.Arguments -like '*AuralWeaveAPO-Settings.ps1*' -and
-         $current.TargetPath -like '*WindowsPowerShell*v1.0*powershell.exe'
-  $oldUi=$current.Arguments -like '*AuralWeaveAPO-Settings.cmd*' -and
-         $current.TargetPath -like '*cmd.exe'
-  if(!$newUi -and !$oldUi){
-    throw 'Start Menu shortcut was changed by another application; refusing removal.'
-  }
+  if($current.TargetPath -ine $installedExe){throw 'Start Menu shortcut target changed.'}
  }
- if(!$PSCmdlet.ShouldProcess($destination,'Remove Settings UI only (preserve APO DLL and audio configuration)')){return}
+ if(!$PSCmdlet.ShouldProcess($destination,'Uninstall WPF settings binaries only; preserve presets and audio registry')){return}
  if(Test-Path -LiteralPath $shortcut){Remove-Item -LiteralPath $shortcut -Force}
- Remove-Item -LiteralPath $destination -Recurse -Force -ErrorAction Stop
- Remove-Item -LiteralPath $stateFile -Force -ErrorAction Stop
- Write-Host 'PASS: separate Settings UI removed; APO DLL and Windows audio device properties untouched.'
+ foreach($item in $record.Files){
+  Remove-Item -LiteralPath (Join-Path $destination $item.Path) -Force -ErrorAction Stop
+ }
+ $dirs=@(Get-ChildItem -LiteralPath $destination -Directory -Recurse -ErrorAction SilentlyContinue |
+  Sort-Object FullName -Descending)
+ foreach($dir in $dirs){if(!(Get-ChildItem -LiteralPath $dir.FullName -Force | Select-Object -First 1)){
+   Remove-Item -LiteralPath $dir.FullName -Force
+ }}
+ if(Test-Path $destination){if(!(Get-ChildItem $destination -Force|Select-Object -First 1)){
+  Remove-Item -LiteralPath $destination -Force
+ }}
+ Remove-Item -LiteralPath $statePath -Force
+ Write-Host 'Uninstalled AuralWeaveAPO WPF Settings. Per-endpoint settings, Filter presets and APO COM DLL preserved.'
 }

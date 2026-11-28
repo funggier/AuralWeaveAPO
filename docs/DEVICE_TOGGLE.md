@@ -2,8 +2,11 @@
 
 ## What is installed today
 
-A separate Windows dialog named **AuralWeaveAPO - Device Properties** is
-available from Start Menu -> AuralWeaveAPO Settings.
+The old WinForms **AuralWeaveAPO - Device Properties** dialog was replaced in
+Start Menu by the new **AuralWeaveAPO** WPF program using the original AuralWeave
+theme. It has an **Audio Endpoint APO** page (Add / Enable / Remove / Edit) and a
+separate **AuralWeave APO** Filter editor with **Back to Audio Endpoint APO**.
+See [DESKTOP_UI.md](DESKTOP_UI.md) for the current window and navigation.
 
 It includes a device dropdown, **Enable AuralWeaveAPO** checkbox, Apply/Close
 buttons, current device status, OEM-effect status, and a button to launch the
@@ -66,6 +69,7 @@ Realtek's Composite Endpoint Effect registration.
 
 Open GUI from the project folder:
     .\AuralWeaveAPO-Settings.cmd
+    .\build\desktop\AuralWeaveAPO.exe
 
 Read a device preference without changing any settings:
     .\scripts\AuralWeaveAPO-Settings.ps1 -DeviceId '<exact-device-id>' -GetStatus
@@ -86,3 +90,5 @@ Remove only the settings window and Start Menu shortcut:
 This Settings UI installer does NOT install/attach an APO driver, reset audio
 devices, replace OEM property pages, restart Windows Audio, or disable
 Protected Audio / Secure Boot.
+
+**Note (latest UI):** The new WPF application is installed at `C:\Program Files\AuralWeaveAPO\Settings\AuralWeaveAPO.exe`. Its Add/Remove actions manage only registry preferences under AuralWeaveAPO, never the actual Windows sound device. Filter snapshots (Gain, Gate, EQ, Compressor, Limiter) and execution order are saved individually for each endpoint; pressing Back saves the edited endpoint. `scripts/AuralWeaveAPO-Settings.ps1` remains available only for compatibility with older operations.

@@ -110,6 +110,25 @@ int main(){
     cfg.compressor_ratio=0.0f;
     if(dsp.Prepare(48000,2,cfg))return 21;
 
-    std::puts("PASS: Gain, Gate, 7-band EQ, Compressor, Limiter, multichannel, chunk-invariance, invalid config and nonfinite safety");
+    // A different endpoint may use a different DSP order. Confirm that
+    // moving Gain after Limiter has a different, deterministic result.
+    cfg=DspSettings{};
+    cfg.gain=2.0f;
+    cfg.limiter_enabled=true;
+    cfg.limiter_ceiling_db=-6.0f;
+    DspChain orderedA,orderedB;
+    if(!orderedA.Prepare(48000,2,cfg))return 22;
+    cfg.stage_order={4,1,2,3,0};
+    if(!orderedB.Prepare(48000,2,cfg))return 23;
+    std::array<float,2> firstOrder{0.4f,-0.4f};
+    std::array<float,2> secondOrder=firstOrder;
+    orderedA.Process(firstOrder.data(),1);
+    orderedB.Process(secondOrder.data(),1);
+    if(!close(firstOrder[0],std::pow(10.0f,-6.0f/20.0f)) ||
+       !close(secondOrder[0],0.8f)) return 24;
+    cfg.stage_order={0,0,2,3,4};
+    if(dsp.Prepare(48000,2,cfg))return 25;
+
+    std::puts("PASS: Gain, Gate, 7-band EQ, Compressor, Limiter, per-device stage ordering, multichannel, chunk-invariance, invalid config and nonfinite safety");
     return 0;
 }

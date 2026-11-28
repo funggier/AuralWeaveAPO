@@ -103,6 +103,11 @@ bool DspChain::Prepare(std::uint32_t rate, std::uint32_t channels,
         return false;
     for (const float db : settings.eq_db)
         if (!std::isfinite(db) || db < -12.0f || db > 12.0f) return false;
+    std::array<bool, 5> seen{};
+    for (const auto kind : settings.stage_order) {
+        if (kind >= 5 || seen[kind]) return false;
+        seen[kind] = true;
+    }
 
     channels_ = channels;
     settings_ = settings;
@@ -155,69 +160,74 @@ bool DspChain::Bypassed() const noexcept {
 void DspChain::Process(float* interleaved, std::size_t frames) noexcept {
     if (!interleaved || !channels_ || !frames || Bypassed()) return;
     const std::size_t channels=channels_;
+    // Sanitize non-finite input exactly once, regardless of stage order.
+    for (std::size_t i=0; i<frames*channels; ++i)
+        if (!std::isfinite(interleaved[i])) interleaved[i]=0.0f;
 
-    // Stage 1: Gain. Sanitize non-finite input before stateful DSP.
-    for (std::size_t i=0; i<frames*channels; ++i) {
-        float value=interleaved[i];
-        if (!std::isfinite(value)) value=0.0f;
-        interleaved[i]=std::clamp(value*settings_.gain,-1.0f,1.0f);
-    }
-
-    // Stage 2: Stereo/multichannel-linked envelope noise gate.
-    if (settings_.gate_enabled) {
-        for (std::size_t f=0; f<frames; ++f) {
-            const std::size_t offset=f*channels;
-            float peak=0.0f;
-            for (std::size_t c=0; c<channels; ++c)
-                peak=std::max(peak,std::abs(interleaved[offset+c]));
-            const float target=peak>=gate_threshold_?1.0f:0.0f;
-            const float smoothing=target>gate_envelope_?gate_attack_:gate_release_;
-            gate_envelope_=target+smoothing*(gate_envelope_-target);
-            for (std::size_t c=0; c<channels; ++c)
-                interleaved[offset+c]*=gate_envelope_;
-        }
-    }
-
-    // Stage 3: RBJ equalizer with per-channel biquad state.
-    for (std::uint32_t b=0;b<eq_count_;++b)
-        eq_[b].Process(interleaved,frames,channels_);
-
-    // Stage 4: Linked dynamic range compressor, adapted from AuralWeave
-    // Native Compressor. No allocation, locks, or I/O in the callback.
-    if (settings_.compressor_enabled) {
-        for (std::size_t f=0;f<frames;++f) {
-            const std::size_t offset=f*channels;
-            float peak=0.0f;
-            for(std::size_t c=0;c<channels;++c)
-                peak=std::max(peak,std::abs(interleaved[offset+c]));
-            const float target=peak>compressor_threshold_ ?
-                std::pow(peak/compressor_threshold_,compressor_exponent_) : 1.0f;
-            const float smoothing=target<compressor_gain_ ?
-                compressor_attack_ : compressor_release_;
-            compressor_gain_=target+smoothing*(compressor_gain_-target);
-            const float applied=compressor_gain_*compressor_makeup_;
-            for(std::size_t c=0;c<channels;++c)
-                interleaved[offset+c]*=applied;
-        }
-    }
-
-    // Stage 5: Zero-lookahead limiter. Immediate peak protection (no extra
-    // lookahead buffering) and linked multichannel gain recovery.
-    if (settings_.limiter_enabled) {
-        for (std::size_t f=0;f<frames;++f) {
-            const std::size_t offset=f*channels;
-            float peak=0.0f;
-            for (std::size_t c=0;c<channels;++c)
-                peak=std::max(peak,std::abs(interleaved[offset+c]));
-            const float needed=peak>limiter_ceiling_?
-                limiter_ceiling_/peak:1.0f;
-            limiter_gain_=needed<limiter_gain_?needed:
-                (1.0f+limiter_release_*(limiter_gain_-1.0f));
-            for (std::size_t c=0;c<channels;++c) {
-                float& value=interleaved[offset+c];
-                value=std::clamp(value*limiter_gain_,
-                                 -limiter_ceiling_,limiter_ceiling_);
+    for (const auto stage : settings_.stage_order) {
+        switch (stage) {
+        case 0: // Gain
+            if (settings_.gain==1.0f) break;
+            for (std::size_t i=0; i<frames*channels; ++i)
+                interleaved[i]=std::clamp(
+                    interleaved[i]*settings_.gain,-1.0f,1.0f);
+            break;
+        case 1: // Noise Gate
+            if (!settings_.gate_enabled) break;
+            for (std::size_t f=0;f<frames;++f) {
+                const std::size_t offset=f*channels;
+                float peak=0.0f;
+                for(std::size_t c=0;c<channels;++c)
+                    peak=std::max(peak,std::abs(interleaved[offset+c]));
+                const float target=peak>=gate_threshold_?1.0f:0.0f;
+                const float smoothing=target>gate_envelope_?
+                    gate_attack_:gate_release_;
+                gate_envelope_=target+smoothing*(gate_envelope_-target);
+                for(std::size_t c=0;c<channels;++c)
+                    interleaved[offset+c]*=gate_envelope_;
             }
+            break;
+        case 2: // EQ
+            for(std::uint32_t b=0;b<eq_count_;++b)
+                eq_[b].Process(interleaved,frames,channels_);
+            break;
+        case 3: // Compressor
+            if (!settings_.compressor_enabled) break;
+            for(std::size_t f=0;f<frames;++f) {
+                const std::size_t offset=f*channels;
+                float peak=0.0f;
+                for(std::size_t c=0;c<channels;++c)
+                    peak=std::max(peak,std::abs(interleaved[offset+c]));
+                const float target=peak>compressor_threshold_?
+                    std::pow(peak/compressor_threshold_,compressor_exponent_) : 1.0f;
+                const float smoothing=target<compressor_gain_?
+                    compressor_attack_:compressor_release_;
+                compressor_gain_=target+smoothing*(compressor_gain_-target);
+                const float applied=compressor_gain_*compressor_makeup_;
+                for(std::size_t c=0;c<channels;++c)
+                    interleaved[offset+c]*=applied;
+            }
+            break;
+        case 4: // Limiter
+            if(!settings_.limiter_enabled) break;
+            for(std::size_t f=0;f<frames;++f) {
+                const std::size_t offset=f*channels;
+                float peak=0.0f;
+                for(std::size_t c=0;c<channels;++c)
+                    peak=std::max(peak,std::abs(interleaved[offset+c]));
+                const float needed=peak>limiter_ceiling_?
+                    limiter_ceiling_/peak:1.0f;
+                limiter_gain_=needed<limiter_gain_?needed:
+                    (1.0f+limiter_release_*(limiter_gain_-1.0f));
+                for(std::size_t c=0;c<channels;++c) {
+                    float& value=interleaved[offset+c];
+                    value=std::clamp(value*limiter_gain_,
+                                     -limiter_ceiling_,limiter_ceiling_);
+                }
+            }
+            break;
+        default: // Prepare() validated the permutation; never reachable.
+            break;
         }
     }
 }
