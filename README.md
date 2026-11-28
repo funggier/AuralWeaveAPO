@@ -18,7 +18,7 @@ Once deployed to a supported endpoint, this requires **no virtual microphone, vi
 Implemented:
 - Separate 64-bit COM Capture and Render APO classes and GUIDs.
 - IAudioSystemEffects plus Windows Audio Processing Object interfaces.
-- Float32 passthrough, gain (0–400%), noise gate (−80 to 0 dBFS), and zero-lookahead limiter (−24 to 0 dBFS); no extra buffering, locks, file I/O or registry access in the real-time callback.
+- Float32 passthrough, gain (0–400%), noise gate (−80 to 0 dBFS), EQ (3/5/7 bands; −12 to +12 dB), compressor, and zero-lookahead limiter (−24 to 0 dBFS); no extra buffering, locks, file I/O or registry access in the real-time callback.
 - Build script, COM audio-graph smoke test, native DSP tests, and explicit experimental per-endpoint install/uninstall manager.
 - Device and parent-driver Preflight (read-only) detects signed-package requirements, vendor Composite Endpoint Effects and incompatible overrides.
 
@@ -26,7 +26,7 @@ Not implemented/verified yet:
 - Actual binding of a supported driver endpoint using an officially signed extension/component INF.
 - Capture/render end-to-end signal tests and latency/dropout validation.
 - Safe interoperability with all OEM endpoint enhancements.
-- Integrating the remaining AuralWeave native RNNoise/EQ/compressor/VST filters into audiodg.exe (source is present but not connected). Current Gain/Gate/Limiter chain is APO-specific and follows the original audio algorithms.
+- Integrating the remaining RNNoise/VST filters into audiodg.exe (source is present but not connected). The APO currently uses a fixed Gain → Noise Gate → EQ → Compressor → Limiter order; configurable ordering is a future milestone. EQ and compressor follow the original native AuralWeave DSP algorithms, adapted for up to 32 channels.
 - A production installer and automated updates.
 
 Windows may refuse loading an unsigned APO. We will **never disable Protected Audio, Secure Boot or driver signature verification** as an installation workaround.
@@ -57,7 +57,7 @@ Get the current filter configuration:
 
 Configure capture filters (requires elevated PowerShell; no registry changes with -WhatIf):
 
-    .\scripts\manage-apo.ps1 -Action SetFilters -Direction Capture -GainPercent 100 -GateEnabled -GateThresholdDb 55 -LimiterEnabled -LimiterCeilingDb 1 -Confirm
+    .\scripts\manage-apo.ps1 -Action SetFilters -Direction Capture -GainPercent 100 -GateEnabled -GateThresholdDb 55 -EqEnabled -EqBands 3 -EqDb @(0,0,0) -CompressorEnabled -CompressorThresholdDb 18 -CompressorRatioX10 30 -CompressorAttackMs 10 -CompressorReleaseMs 150 -LimiterEnabled -LimiterCeilingDb 1 -Confirm
 
 An **experimental, unsupported registry-based deployment** option exists in scripts/manage-apo.ps1, but must only be used on a backed-up test machine with explicit parameters and administrative confirmation. Please read [APO Deployment and Safety](docs/APO_DEPLOYMENT.md) first. It is *not* a substitute for the proper signed INF deployment path.
 

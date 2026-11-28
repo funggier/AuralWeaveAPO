@@ -12,6 +12,15 @@ param(
     [ValidateRange(0,80)][int]$GateThresholdDb=55,
     [switch]$LimiterEnabled,
     [ValidateRange(0,24)][int]$LimiterCeilingDb=1,
+    [switch]$EqEnabled,
+    [ValidateSet(3,5,7)][int]$EqBands=3,
+    [int[]]$EqDb=@(),
+    [switch]$CompressorEnabled,
+    [ValidateRange(0,60)][int]$CompressorThresholdDb=18,
+    [ValidateRange(10,200)][int]$CompressorRatioX10=30,
+    [ValidateRange(1,100)][int]$CompressorAttackMs=10,
+    [ValidateRange(10,1000)][int]$CompressorReleaseMs=150,
+    [ValidateRange(0,24)][int]$CompressorMakeupDb=0,
     [switch]$AsJson
 )
 $ErrorActionPreference='Stop'
@@ -98,12 +107,19 @@ if($Action -eq 'Status'){
 }
 if($Action -eq 'GetFilters'){
  $key='HKLM:\SOFTWARE\AuralWeaveAPO'
- $record=[ordered]@{ Direction=$Direction;GainPercent=100;GateEnabled=0;GateThresholdDb=55;LimiterEnabled=0;LimiterCeilingDb=1 }
+ $record=[ordered]@{ Direction=$Direction;GainPercent=100;GateEnabled=0;GateThresholdDb=55;EqEnabled=0;EqBands=3;EqDb=@(0,0,0,0,0,0,0);CompressorEnabled=0;CompressorThresholdDb=18;CompressorRatioX10=30;CompressorAttackMs=10;CompressorReleaseMs=150;CompressorMakeupDb=0;LimiterEnabled=0;LimiterCeilingDb=1 }
  if(Test-Path -LiteralPath $key){
-  foreach($name in @('GainPercent','GateEnabled','GateThresholdDb','LimiterEnabled','LimiterCeilingDb')){
+  foreach($name in @('GainPercent','GateEnabled','GateThresholdDb','EqEnabled','EqBands','CompressorEnabled','CompressorThresholdDb','CompressorRatioX10','CompressorAttackMs','CompressorReleaseMs','CompressorMakeupDb','LimiterEnabled','LimiterCeilingDb')){
    $property=$Direction+$name
    try{$record[$name]=[int](Get-ItemPropertyValue -LiteralPath $key -Name $property -ErrorAction Stop)}catch{}
   }
+  $bands=@()
+  foreach($n in 1..7){
+   $offset=12
+   try{$offset=[int](Get-ItemPropertyValue -LiteralPath $key -Name ("$($Direction)EqBand$($n)Offset") -ErrorAction Stop)}catch{}
+   $bands+=($offset-12)
+  }
+  $record.EqDb=$bands
  }
  $config=[pscustomobject]$record
  if($AsJson){ConvertTo-Json -InputObject $config -Depth 4}
@@ -154,18 +170,33 @@ if($Action -eq 'Preflight'){
 
 if(!(Is-Admin)){throw 'Run an elevated PowerShell window as Administrator. No changes made.'}
 if($Action -eq 'SetFilters'){
+ if($EqDb.Count -eq 0){$EqDb=@(0,0,0,0,0,0,0)}
+ if($EqDb.Count -gt 7){throw 'EQ supports at most 7 band gain values.'}
+ foreach($db in $EqDb){if($db -lt -12 -or $db -gt 12){throw 'Each EQ band must be between -12 and +12 dB.'}}
  $key='HKLM:\SOFTWARE\AuralWeaveAPO'
- if($PSCmdlet.ShouldProcess($key,"Configure $Direction Gain/Gate/Limiter for new audio streams")){
+ if($PSCmdlet.ShouldProcess($key,"Configure $Direction Gain/Gate/EQ/Compressor/Limiter for new audio streams")){
   New-Item -Path $key -Force | Out-Null
   $properties=@{
    GainPercent=$GainPercent
    GateEnabled=[int]$GateEnabled.IsPresent
    GateThresholdDb=$GateThresholdDb
+   EqEnabled=[int]$EqEnabled.IsPresent
+   EqBands=$EqBands
+   CompressorEnabled=[int]$CompressorEnabled.IsPresent
+   CompressorThresholdDb=$CompressorThresholdDb
+   CompressorRatioX10=$CompressorRatioX10
+   CompressorAttackMs=$CompressorAttackMs
+   CompressorReleaseMs=$CompressorReleaseMs
+   CompressorMakeupDb=$CompressorMakeupDb
    LimiterEnabled=[int]$LimiterEnabled.IsPresent
    LimiterCeilingDb=$LimiterCeilingDb
   }
   foreach($entry in $properties.GetEnumerator()){
    New-ItemProperty -Path $key -Name ($Direction+$entry.Key) -Value $entry.Value -PropertyType DWord -Force|Out-Null
+  }
+  for($n=1;$n -le 7;$n++){
+   $gain=if($n -le $EqDb.Count){$EqDb[$n-1]}else{0}
+   New-ItemProperty -Path $key -Name ("$($Direction)EqBand$($n)Offset") -Value ([int]($gain+12)) -PropertyType DWord -Force | Out-Null
   }
   Write-Host 'Filter configuration saved. Close/reopen capture/render clients to reload their APO instances.'
  }

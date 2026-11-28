@@ -53,6 +53,39 @@ auralweave::apo::DspSettings read_settings(bool capture) noexcept {
     settings.gain=static_cast<float>(read_dword(key,gain,100,400))/100.0f;
     settings.gate_enabled=read_dword(key,gate,0,1)!=0;
     settings.gate_threshold_db=-static_cast<float>(read_dword(key,gateDb,55,80));
+    const wchar_t* eq=capture ? L"CaptureEqEnabled" : L"RenderEqEnabled";
+    const wchar_t* eqBands=capture ? L"CaptureEqBands" : L"RenderEqBands";
+    settings.eq_enabled=read_dword(key,eq,0,1)!=0;
+    settings.eq_bands=read_dword(key,eqBands,3,7);
+    if(settings.eq_bands!=3 && settings.eq_bands!=5 && settings.eq_bands!=7)
+        settings.eq_bands=3;
+    const wchar_t* prefix=capture ? L"Capture" : L"Render";
+    for(unsigned i=0;i<7;++i) {
+        wchar_t name[64]{};
+        swprintf_s(name,L"%sEqBand%uOffset",prefix,i+1);
+        settings.eq_db[i]=static_cast<float>(read_dword(key,name,12,24))-12.0f;
+    }
+    const wchar_t* compressor=capture ? L"CaptureCompressorEnabled"
+                                       : L"RenderCompressorEnabled";
+    const wchar_t* compressorDb=capture ? L"CaptureCompressorThresholdDb"
+                                         : L"RenderCompressorThresholdDb";
+    const wchar_t* ratio=capture ? L"CaptureCompressorRatioX10"
+                                  : L"RenderCompressorRatioX10";
+    const wchar_t* attack=capture ? L"CaptureCompressorAttackMs"
+                                   : L"RenderCompressorAttackMs";
+    const wchar_t* release=capture ? L"CaptureCompressorReleaseMs"
+                                    : L"RenderCompressorReleaseMs";
+    const wchar_t* makeup=capture ? L"CaptureCompressorMakeupDb"
+                                   : L"RenderCompressorMakeupDb";
+    settings.compressor_enabled=read_dword(key,compressor,0,1)!=0;
+    settings.compressor_threshold_db=-static_cast<float>(read_dword(key,compressorDb,18,60));
+    settings.compressor_ratio=static_cast<float>(read_dword(key,ratio,30,200))/10.0f;
+    if(settings.compressor_ratio<1.0f) settings.compressor_ratio=1.0f;
+    settings.compressor_attack_ms=static_cast<float>(read_dword(key,attack,10,100));
+    if(settings.compressor_attack_ms<1.0f) settings.compressor_attack_ms=1.0f;
+    settings.compressor_release_ms=static_cast<float>(read_dword(key,release,150,1000));
+    if(settings.compressor_release_ms<10.0f) settings.compressor_release_ms=10.0f;
+    settings.compressor_makeup_db=static_cast<float>(read_dword(key,makeup,0,24));
     settings.limiter_enabled=read_dword(key,limiter,0,1)!=0;
     settings.limiter_ceiling_db=-static_cast<float>(read_dword(key,ceiling,1,24));
     RegCloseKey(key);

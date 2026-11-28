@@ -3,6 +3,8 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <numbers>
+#include <algorithm>
 #include <vector>
 
 using auralweave::apo::DspChain;
@@ -61,6 +63,53 @@ int main(){
                                    std::numeric_limits<float>::quiet_NaN()};
     dsp.Process(nonfinite.data(),1);
     if(nonfinite[0]!=0||nonfinite[1]!=0)return 14;
-    std::puts("PASS: Gain, Gate, Limiter, channel linking, 6-channel audio, invalid config and nonfinite safety");
+    // 7-band EQ reuses the RBJ filter topology from native AuralWeave,
+    // extended to 6 channels. Processing must be chunk-invariant.
+    cfg=DspSettings{};
+    cfg.eq_enabled=true;
+    cfg.eq_bands=7;
+    cfg.eq_db={6.0f,0.0f,0.0f,0.0f,0.0f,0.0f,0.0f};
+    DspChain eqA, eqB;
+    if(!eqA.Prepare(48000,6,cfg)||!eqB.Prepare(48000,6,cfg))return 15;
+    std::vector<float> single(48000*6), chunked(48000*6);
+    for(std::size_t frame=0;frame<48000;frame++){
+        const float value=0.03f*std::sin(
+            2.0f*std::numbers::pi_v<float>*50.0f*static_cast<float>(frame)/48000.0f);
+        for(std::size_t ch=0;ch<6;ch++)
+            single[frame*6+ch]=chunked[frame*6+ch]=value;
+    }
+    eqA.Process(single.data(),48000);
+    for(std::size_t block=0;block<480;block++)
+        eqB.Process(chunked.data()+block*100*6,100);
+    double outputPower=0.0,inputPower=0.0;
+    for(std::size_t i=10000*6;i<single.size();i+=6){
+        const double sample=single[i];
+        if(!std::isfinite(sample))return 16;
+        outputPower+=sample*sample;
+        const double source=0.03*std::sin(
+            2.0*std::numbers::pi*50.0*static_cast<double>(i/6)/48000.0);
+        inputPower+=source*source;
+    }
+    if(outputPower < inputPower*1.25)return 17;
+    for(std::size_t i=0;i<single.size();i++)
+        if(std::abs(single[i]-chunked[i])>0.00025f)return 18;
+
+    // Adapted AuralWeave compressor: verify reduction after attack, with linked channels.
+    cfg=DspSettings{};
+    cfg.compressor_enabled=true;
+    cfg.compressor_threshold_db=-18.0f;
+    cfg.compressor_ratio=4.0f;
+    cfg.compressor_attack_ms=10.0f;
+    cfg.compressor_release_ms=150.0f;
+    if(!dsp.Prepare(48000,2,cfg))return 19;
+    std::vector<float> compressed(48000*2,0.9f);
+    dsp.Process(compressed.data(),48000);
+    if(!std::isfinite(compressed.back()) ||
+       compressed.back() >= 0.40f ||
+       compressed.back() <= 0.12f) return 20;
+    cfg.compressor_ratio=0.0f;
+    if(dsp.Prepare(48000,2,cfg))return 21;
+
+    std::puts("PASS: Gain, Gate, 7-band EQ, Compressor, Limiter, multichannel, chunk-invariance, invalid config and nonfinite safety");
     return 0;
 }

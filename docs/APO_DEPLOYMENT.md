@@ -13,10 +13,10 @@ Render path: applications -> Windows render endpoint FX -> physical output.
 - Capture CLSID: {E47AA197-5291-473D-985C-9221E4AA6381}
 - Render CLSID: {4D805E1C-63A6-4E5C-A736-FAB66F339491}
 - IAudioSystemEffects, IAudioProcessingObject, IAudioProcessingObjectConfiguration and IAudioProcessingObjectRT.
-- In-place/out-of-place float32 processing, passthrough and adjustable gain (0–400%), noise gate (-80 to 0 dBFS), zero-lookahead limiter (-24 to 0 dBFS), silent-frame propagation. DSP is prepared in LockForProcess, while the real-time callback does no memory allocation, locking, or registry I/O.
-- Registry DWORD settings under HKLM\SOFTWARE\AuralWeaveAPO (Capture / Render prefixes): GainPercent, GateEnabled, GateThresholdDb, LimiterEnabled, LimiterCeilingDb. Thresholds are stored as positive absolute dB values and converted to negative dBFS in the APO. Read only at APO initialization; new streams load updated settings.
+- In-place/out-of-place float32 processing, passthrough and adjustable gain (0–400%), noise gate (-80 to 0 dBFS), 3/5/7-band EQ (-12 to +12 dB per band), multichannel-linked compressor (threshold -60 to 0 dBFS, ratio 1–20, attack 1–100 ms, release 10–1000 ms, makeup gain 0–24 dB), zero-lookahead limiter (-24 to 0 dBFS), silent-frame propagation. DSP is prepared in LockForProcess, while the real-time callback does no memory allocation, locking, or registry I/O.
+- Registry DWORD settings under HKLM\SOFTWARE\AuralWeaveAPO (Capture / Render prefixes): GainPercent, GateEnabled, GateThresholdDb, EqEnabled, EqBands, EqBand1Offset through EqBand7Offset, CompressorEnabled, CompressorThresholdDb, CompressorRatioX10, CompressorAttackMs, CompressorReleaseMs, CompressorMakeupDb, LimiterEnabled, LimiterCeilingDb. Thresholds are stored as positive absolute dB values and converted to negative dBFS in the APO. EQ band offsets use DWORD 0–24 representing gain -12..+12 dB; ratio X10 is a DWORD 10–200 representing ratio 1–20. Read only at APO initialization; new streams load updated settings.
 - COM registration exports DllRegisterServer and DllUnregisterServer. These do not bind an endpoint by themselves.
-- Old AuralWeave DSP code is retained in repository, but NOT yet connected to APO processing. Calling arbitrary VST/RNNoise DSP from audiodg.exe without proving real-time safety would be unsound.
+- AuralWeave Gain, Gate, EQ and Compressor algorithms have been adapted for the APO, including multichannel-safe per-band DSP state. The old AuralWeave DSP code is still retained in the repository. Arbitrary VST/RNNoise DSP is NOT yet connected to APO processing: running third-party plugins inside audiodg.exe without proving real-time safety would be unsound.
 
 ## Deployment routes
 
@@ -67,9 +67,9 @@ Gain changes (admin; apply when streams reopen):
 
     .\scripts\manage-apo.ps1 -Action SetGain -Direction Capture -GainPercent 100 -Confirm
 
-Configure ordered native Gain -> Gate -> Limiter stages (admin; settings shared per direction across APO instances):
+Configure ordered native Gain -> Gate -> EQ -> Compressor -> Limiter stages (admin; settings shared per direction across APO instances):
 
-    .\scripts\manage-apo.ps1 -Action SetFilters -Direction Capture -GainPercent 100 -GateEnabled -GateThresholdDb 55 -LimiterEnabled -LimiterCeilingDb 1 -Confirm
+    .\scripts\manage-apo.ps1 -Action SetFilters -Direction Capture -GainPercent 100 -GateEnabled -GateThresholdDb 55 -EqEnabled -EqBands 3 -EqDb @(0,0,0) -CompressorEnabled -CompressorThresholdDb 18 -CompressorRatioX10 30 -CompressorAttackMs 10 -CompressorReleaseMs 150 -LimiterEnabled -LimiterCeilingDb 1 -Confirm
 
 Inspect filters without elevation:
 
@@ -80,14 +80,14 @@ Inspect filters without elevation:
 - [x] Independent public repository and cloned history.
 - [x] Separate compiled Capture and Render native COM classes.
 - [x] Offline COM audio-format/LockForProcess/real-time passthrough/silent handling smoke test passes on Windows x64.
-- [x] Native DSP regression tests pass for Gain, Gate, Limiter, multi-channel output, nonfinite handling, and invalid configuration.
+- [x] Native DSP regression tests pass for Gain, Gate, 7-band EQ, Compressor, Limiter, six-channel audio, audio-block chunk invariance, nonfinite handling and invalid configuration.
 - [x] Development-only endpoint discover/install/uninstall scaffolding.
 - [x] Read-only Preflight of Realtek(R) Line In (Windows 10, driver 6.0.9879.1 from oem42.inf) recognizes an existing Composite Endpoint Effect and marks the experimental override as ineligible. No Windows endpoint changes performed.
 - [ ] Test live Capture: Line In -> APO -> Discord/OBS.
 - [ ] Test live Render: media -> APO -> actual speaker/headphones.
 - [ ] Confirm coexisting vendor APO behavior and protected mode.
-- [x] Port and qualify Gain, Noise Gate, and Limiter core stages to the APO.
-- [ ] Port and qualify remaining filter chain (EQ, compressor, RNNoise, VST), including real-time safety and off-thread plugin isolation.
+- [x] Port and qualify Gain, Noise Gate, 3/5/7-band EQ, Compressor and Limiter core stages to the APO.
+- [ ] Port and qualify remaining filter chain (RNNoise and VST), dynamic filter reordering, per-device config and safely isolated third-party plugins.
 - [ ] Signed official INF deployment for supported hardware, transactional product installer.
 - [ ] Tested audio recovery, release packaging, upgrade and uninstall.
 
@@ -99,3 +99,10 @@ https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-processin
 ## What is necessary before Line In installation
 
 The inspected Realtek Line In uses a signed third-party HDAUDIO driver and an existing Composite Endpoint Effect. Adding a different legacy EFX registry property is not guaranteed to chain effects correctly; this project's experimental installer now blocks this device. Deployment via a supported, signed hardware-specific extension INF and an interoperable effect architecture must be investigated and tested first. The GitHub build artifact is unsigned and is **not** a certified driver or a safe one-click installation for all devices.
+## Current processing chain
+
+For each endpoint stream the native graph currently runs a fixed five-stage order: **Gain -> Noise Gate -> Equalizer -> Compressor -> Limiter**, with individual enable switches. Filter configuration is read from HKLM once during APO initialization, and prepared off the real-time callback when the engine calls LockForProcess. The APO preserves a zero-extra-buffering synchronous process model. New settings apply when the client opens a new stream. VST hosting inside the protected Windows Audio Engine is deliberately excluded pending isolation/security design.
+
+## Physical Realtek Line In Preflight
+
+Windows 10 Pro 22H2 / Realtek(R) Audio 6.0.9879.1 (oem42.inf) with HDAUDIO hardware IDs. The endpoint already declares a Composite Endpoint Effect CLSID, so the experimental registry override must **not** replace or add competing EFX settings. The read-only Preflight reports ExperimentalOverrideEligible=false; official INF, signing and effect compatibility remain blocked work. This finding does not imply a Microsoft license fee; code-signing and driver-distribution requirements are separate.
